@@ -32,18 +32,24 @@ QStringList paths(const QList<SyncItem> &items)
 {
     QStringList result;
     for (const SyncItem &item : items) {
-        result.append(item.from.isEmpty() ? item.path : item.from + '>' + item.path);
+        result.append(item.path);
     }
     return result;
 }
 
-QStringList targets(const QList<SyncItem> &items)
+// Songs in two places, the one on the computer first.
+QStringList places(const QList<SyncMove> &moves)
 {
     QStringList result;
-    for (const SyncItem &item : items) {
-        result.append(item.to);
+    for (const SyncMove &move : moves) {
+        result.append(move.here + '|' + move.there);
     }
     return result;
+}
+
+QVariantMap decide(PhoneSync::Kind kind, PhoneSync::Choice choice, const QString &song = {})
+{
+    return {{QString::number(kind) + (song.isEmpty() ? QString() : ':' + song), choice}};
 }
 
 QStringList skipped(const SyncPlan &plan)
@@ -136,16 +142,16 @@ class SyncTest : public QObject
         QCOMPARE(m_sync->message(), QString());
         QCOMPARE(m_sync->state(), PhoneSync::Ready);
     }
-    void run(bool deleteInPhone = false, bool deleteInComputer = false, PhoneSync::Choice different = PhoneSync::LeaveAlone)
+    void run(const QVariantMap &decisions = {})
     {
-        m_sync->start(deleteInPhone, deleteInComputer, different);
+        m_sync->start(decisions);
         wait();
-        if (m_sync->files() + m_sync->different() > 0) {
+        if (m_sync->files() + m_sync->undecided() > 0) {
             qInfo() << "left:" << m_sync->groups();
         }
         QCOMPARE(m_sync->message(), QString("Hotovo, počítač i telefon mají stejnou hudbu."));
         QVERIFY(!m_sync->hasFailed());
-        QCOMPARE(m_sync->files() + m_sync->different(), 0);
+        QCOMPARE(m_sync->files() + m_sync->undecided(), 0);
         QVERIFY(!QDir(m_music + "/.puls-sync").exists());
         QVERIFY(!QDir(m_phone + "/.puls-sync").exists());
     }
@@ -295,10 +301,10 @@ private slots:
         QCOMPARE(paths(plan.changedHere), QStringList({"changed here", "edited", "new/moved and edited.mp3", "new/moved, other size.mp3"}));
         QCOMPARE(paths(plan.changedThere), QStringList({"changed there"}));
         QCOMPARE(paths(plan.different), QStringList({"both", "changed here, touched there", "edited, changed there"}));
-        QCOMPARE(paths(plan.movedHere), QStringList({"renamed.mp3>another name.mp3", "old/moved and edited.mp3>new/moved and edited.mp3", "old/moved, other size.mp3>new/moved, other size.mp3",
-                                                     "old/moved.mp3>new/moved.mp3"}));
-        QCOMPARE(paths(plan.movedThere), QStringList({"Phone/a.mp3>phone/b.mp3"}));
-        QCOMPARE(targets(plan.movedThere), QStringList({"Phone/b.mp3"}));
+        QCOMPARE(places(plan.movedHere), QStringList({"another name.mp3|renamed.mp3", "new/moved and edited.mp3|old/moved and edited.mp3", "new/moved, other size.mp3|old/moved, other size.mp3",
+                                                      "new/moved.mp3|old/moved.mp3"}));
+        QCOMPARE(places(plan.movedThere), QStringList({"Phone/a.mp3|phone/b.mp3"}));
+        QCOMPARE(plan.movedThere[0].hereAsThere, QString("Phone/b.mp3"));
         QCOMPARE(paths(plan.goneHere), QStringList({"gone here", "twice/a"})); // two candidates are no certainty
         QCOMPARE(paths(plan.goneThere), QStringList({"gone there"}));
         QVERIFY(plan.same.contains("script")); // somebody else has already synchronised it
@@ -332,7 +338,9 @@ private slots:
                             {"two", {5, t}}, {"\xEF\xBF\xBD.mp3", {FileState::kUnreadableName, t}}};
         const SyncPlan plan = compareFolders(computer, phone, {}, {});
         QCOMPARE(plan.same.value("Rock/" + composed), "rock/" + decomposed);
-        QCOMPARE(targets(plan.toComputer), QStringList({"Rock/Sub/new.mp3", "Rock/new.mp3"}));
+        QCOMPARE(plan.toComputer.size(), 2);
+        QCOMPARE(plan.toComputer[0].to, QString("Rock/Sub/new.mp3"));
+        QCOMPARE(plan.toComputer[1].to, QString("Rock/new.mp3"));
         QCOMPARE(paths(plan.toPhone), QStringList({"Rock/Sub/a.mp3"}));
         QCOMPARE(skipped(plan), QStringList({"One", "Twice.mp3", "clash", "link.mp3", "twice.mp3", "two", "\xEF\xBF\xBD.mp3"}));
         QVERIFY(plan.different.isEmpty() && plan.changedHere.isEmpty() && plan.changedThere.isEmpty());
@@ -420,20 +428,26 @@ private slots:
                       {"i.mp3", theirs(6)}, {"Y/h.mp3", {70, p}}, {"Z/H.mp3", {71, t + kSecond}}};
         const Edits edits{{"a.mp3", 5}};
         const SyncPlan plan = compareFolders(computer, phone, manifest, edits);
-        QCOMPARE(paths(plan.movedThere), QStringList({"a.mp3>B/a.mp3", "f.mp3>F/f.mp3", "g.mp3>G/g.mp3"}));
-        QCOMPARE(paths(plan.movedHere), QStringList({"c.mp3>D/c.mp3", "i.mp3>I/i.mp3"}));
-        QCOMPARE(paths(plan.changedHere), QStringList({"B/a.mp3", "I/i.mp3"}));
-        QCOMPARE(paths(plan.changedThere), QStringList({"D/c.mp3", "F/f.mp3"}));
-        QCOMPARE(paths(plan.different), QStringList({"G/g.mp3"}));
+        QCOMPARE(places(plan.movedThere), QStringList({"a.mp3|B/a.mp3", "f.mp3|F/f.mp3", "g.mp3|G/g.mp3"}));
+        QCOMPARE(places(plan.movedHere), QStringList({"D/c.mp3|c.mp3", "I/i.mp3|i.mp3"}));
+        QCOMPARE(paths(plan.changedHere), QStringList({"I/i.mp3", "a.mp3"}));
+        QCOMPARE(plan.changedHere[1].to, QString("B/a.mp3"));
+        QCOMPARE(paths(plan.changedThere), QStringList({"F/f.mp3", "c.mp3"}));
+        QCOMPARE(plan.changedThere[1].to, QString("D/c.mp3"));
+        QCOMPARE(paths(plan.different), QStringList({"g.mp3"}));
+        QCOMPARE(plan.different[0].to, QString("G/g.mp3"));
         QCOMPARE(plan.different[0].otherSize, 51);
-        // Nobody knows which of the two places is right, so none of these is copied.
-        QCOMPARE(skipped(plan), QStringList({"X/h.mp3", "Y/h.mp3", "Z/H.mp3", "e1.mp3", "e2.mp3"}));
+        // Nobody knows which of the two places is right, so none of these is copied. One of them has two
+        // counterparts, so nobody can even be asked.
+        QCOMPARE(places(plan.elsewhere), QStringList({"e1.mp3|e2.mp3"}));
+        QCOMPARE(skipped(plan), QStringList({"X/h.mp3", "Y/h.mp3", "Z/H.mp3"}));
         QVERIFY(plan.toPhone.isEmpty() && plan.toComputer.isEmpty() && plan.goneHere.isEmpty() && plan.goneThere.isEmpty());
 
         // The whole collection is in a folder more in the phone.
         const SyncPlan nested = compareFolders({{"Rock/a.mp3", mine(1)}, {"b.mp3", mine(2)}}, {{"Hudba/Rock/a.mp3", {1, p}}, {"Hudba/b.mp3", {2, p}}}, {}, {});
         QVERIFY(nested.toPhone.isEmpty() && nested.toComputer.isEmpty());
-        QCOMPARE(nested.skipped.size(), 4);
+        QCOMPARE(places(nested.elsewhere), QStringList({"Rock/a.mp3|Hudba/Rock/a.mp3", "b.mp3|Hudba/b.mp3"}));
+        QVERIFY(nested.skipped.isEmpty());
 
         // A copy in another folder is a new file as long as its original is where it was.
         const SyncPlan copied = compareFolders({{"a.mp3", mine(1)}, {"Best/a.mp3", mine(1)}}, {{"a.mp3", theirs(1)}}, {{"a.mp3", known(1)}}, {});
@@ -442,7 +456,7 @@ private slots:
 
         BothSides sides{computer, phone};
         Edits moved = edits;
-        applyMoves(plan, sides, moved);
+        applyMoves({.here = {{"a.mp3", "B/a.mp3"}}, .inPhone = {{"c.mp3", "D/c.mp3"}}}, sides, moved);
         QCOMPARE(sides.computer.value("B/a.mp3"), mine(1));
         QVERIFY(!sides.computer.contains("a.mp3"));
         QCOMPARE(sides.phone.value("D/c.mp3").size, 20);
@@ -526,9 +540,9 @@ private slots:
         QTest::addColumn<QByteArray>("b"); // newer in the computer
         QTest::addColumn<QByteArray>("c"); // just as old
         QTest::newRow("leave alone") << int(PhoneSync::LeaveAlone) << QByteArray() << QByteArray() << QByteArray();
-        QTest::newRow("newer") << int(PhoneSync::TakeNewer) << QByteArray("phone a") << QByteArray("computer b") << QByteArray();
-        QTest::newRow("computer") << int(PhoneSync::TakeFromComputer) << QByteArray("computer a") << QByteArray("computer b") << QByteArray("computer c");
-        QTest::newRow("phone") << int(PhoneSync::TakeFromPhone) << QByteArray("phone a") << QByteArray("phone b") << QByteArray("phone c");
+        QTest::newRow("newer") << int(PhoneSync::NewerIsRight) << QByteArray("phone a") << QByteArray("computer b") << QByteArray();
+        QTest::newRow("computer") << int(PhoneSync::ComputerIsRight) << QByteArray("computer a") << QByteArray("computer b") << QByteArray("computer c");
+        QTest::newRow("phone") << int(PhoneSync::PhoneIsRight) << QByteArray("phone a") << QByteArray("phone b") << QByteArray("phone c");
     }
     void differentVersions()
     {
@@ -545,12 +559,12 @@ private slots:
         put(m_phone + "/c.mp3", "phone c", t);
         compare();
         QCOMPARE(m_sync->files(), 0);
-        QCOMPARE(m_sync->different(), 3);
-        const QVariantMap group = m_sync->groups().constFirst().toMap();
-        QCOMPARE(group["kind"].toInt(), int(PhoneSync::Different));
-        QCOMPARE(group["newerHere"].toInt(), 1);
-        QCOMPARE(group["newerThere"].toInt(), 1);
-        m_sync->start(false, false, choice);
+        QCOMPARE(m_sync->undecided(), 3);
+        QCOMPARE(m_sync->groups().constFirst().toMap()["kind"].toInt(), int(PhoneSync::Different));
+        QCOMPARE(m_sync->outcome({})["files"].toInt(), 0);
+        const QVariantMap outcome = m_sync->outcome(decide(PhoneSync::Different, PhoneSync::Choice(choice)));
+        QCOMPARE(outcome["replacedInPhone"].toInt(), int(a.startsWith("computer")) + int(b.startsWith("computer")) + int(c.startsWith("computer")));
+        m_sync->start(decide(PhoneSync::Different, PhoneSync::Choice(choice)));
         wait();
         QVERIFY(!m_sync->hasFailed());
         int left = 0;
@@ -569,8 +583,8 @@ private slots:
                 trashed += wanted.startsWith("phone") ? 1 : 0;
             }
         }
-        QCOMPARE(m_sync->different(), left);
-        QCOMPARE(m_sync->message(), left > 0 ? QString("Hotovo. Rozdílné verze zůstaly, jak byly.") : QString("Hotovo, počítač i telefon mají stejnou hudbu."));
+        QCOMPARE(m_sync->undecided(), left);
+        QCOMPARE(m_sync->message(), left > 0 ? QString("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.") : QString("Hotovo, počítač i telefon mají stejnou hudbu."));
         QCOMPARE(files(m_trash).size(), 2 * trashed);
         QCOMPARE(m_sync->alike(), 3 - left);
     }
@@ -595,7 +609,7 @@ private slots:
         QVERIFY(QFile::remove(m_phone + "/2.mp3"));
         QVERIFY(QFile::remove(m_phone + "/Rock/'4'.mp3"));
         compare();
-        run(true, false); // only there
+        run(decide(PhoneSync::GoneHere, PhoneSync::ComputerIsRight)); // only there
         QCOMPARE(files(m_music), QStringList({"2.mp3", "3.mp3", "Rock/'4'.mp3"}));
         QCOMPARE(files(m_phone), QStringList({"2.mp3", "3.mp3", "Rock/'4'.mp3"}));
         QVERIFY(files(m_trash).isEmpty());
@@ -603,11 +617,47 @@ private slots:
 
         QVERIFY(QFile::remove(m_phone + "/Rock/'4'.mp3"));
         compare();
-        run(false, true); // only here, and it can be taken back
+        run(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight)); // only here, and it can be taken back
         QCOMPARE(files(m_music), QStringList({"2.mp3", "3.mp3"}));
         QCOMPARE(files(m_phone), QStringList({"2.mp3", "3.mp3"}));
         QCOMPARE(files(m_trash + "/files"), QStringList({"'4'.mp3"}));
         QCOMPARE(loadManifest(*m_database, "test\nMusic/Hudba\n" + m_music).size(), 2);
+    }
+
+    // Songs that are only on one side need not be wanted on the other one.
+    void deletingInsteadOfCopying()
+    {
+        share({"1.mp3"});
+        put(m_music + "/New/a.mp3", "aaa");
+        put(m_music + "/New/b.mp3", "bbbb");
+        put(m_music + "/Alone/'e'.mp3", "eeeee");
+        put(m_phone + "/Other/c.mp3", "cccccc");
+        put(m_phone + "/Other/d.mp3", "ddddddd");
+        put(m_phone + "/Lonely/'f'.mp3", "ffffffff");
+        const qint64 b = modified(m_music + "/New/b.mp3");
+        compare();
+        QCOMPARE(paths(m_sync->plan().toPhone), QStringList({"Alone/'e'.mp3", "New/a.mp3", "New/b.mp3"}));
+        QCOMPARE(paths(m_sync->plan().toComputer), QStringList({"Lonely/'f'.mp3", "Other/c.mp3", "Other/d.mp3"}));
+        QCOMPARE(m_sync->outcome({}), QVariantMap({{"files", 6}, {"deletedHere", 0}, {"deletedInPhone", 0}, {"replacedInPhone", 0}}));
+
+        // Everything but one song.
+        QVariantMap decisions = decide(PhoneSync::ToPhone, PhoneSync::PhoneIsRight);
+        decisions.insert(decide(PhoneSync::ToPhone, PhoneSync::ComputerIsRight, "New/b.mp3"));
+        // Nothing but two songs.
+        decisions.insert(decide(PhoneSync::ToComputer, PhoneSync::ComputerIsRight, "Other/c.mp3"));
+        decisions.insert(decide(PhoneSync::ToComputer, PhoneSync::ComputerIsRight, "Lonely/'f'.mp3"));
+        QCOMPARE(m_sync->outcome(decisions), QVariantMap({{"files", 6}, {"deletedHere", 2}, {"deletedInPhone", 2}, {"replacedInPhone", 0}}));
+        run(decisions);
+        const QStringList both{"1.mp3", "New/b.mp3", "Other/d.mp3"};
+        QCOMPARE(files(m_music), both);
+        QCOMPARE(files(m_phone), both);
+        QCOMPARE(files(m_trash + "/files"), QStringList({"'e'.mp3", "a.mp3"}));
+        QCOMPARE(modified(m_music + "/New/b.mp3"), b);
+        QVERIFY(!QDir(m_phone + "/Lonely").exists());
+        QVERIFY(QDir(m_music + "/Alone").exists()); // the song can still return from the trash
+        QCOMPARE(loadManifest(*m_database, "test\nMusic/Hudba\n" + m_music).size(), 3);
+        compare();
+        QCOMPARE(m_sync->files(), 0);
     }
 
     void moves()
@@ -623,8 +673,8 @@ private slots:
         put(m_music + "/B/4.mp3", "edited", modified(m_music + "/A/4.mp3"));
         QVERIFY(QFile::remove(m_music + "/A/4.mp3"));
         compare();
-        QCOMPARE(paths(m_sync->plan().movedHere), QStringList({"A/4.mp3>B/4.mp3", "A/1.mp3>B/C/1 'new'.mp3"}));
-        QCOMPARE(paths(m_sync->plan().movedThere), QStringList({"A/3.mp3>D/3.mp3"}));
+        QCOMPARE(places(m_sync->plan().movedHere), QStringList({"B/4.mp3|A/4.mp3", "B/C/1 'new'.mp3|A/1.mp3"}));
+        QCOMPARE(places(m_sync->plan().movedThere), QStringList({"A/3.mp3|D/3.mp3"}));
         QCOMPARE(paths(m_sync->plan().changedHere), QStringList({"B/4.mp3"}));
         QCOMPARE(m_sync->files(), 4);
         run();
@@ -684,7 +734,7 @@ private slots:
         makeSong(m_phone + "/B/a.mp3", "Version two");
         setModified(m_phone + "/B/a.mp3", 1'800'000'000 * kSecond);
         compare();
-        QCOMPARE(paths(m_sync->plan().movedThere), QStringList({"a.mp3>B/a.mp3"}));
+        QCOMPARE(places(m_sync->plan().movedThere), QStringList({"a.mp3|B/a.mp3"}));
         QCOMPARE(paths(m_sync->plan().changedThere), QStringList({"B/a.mp3"}));
         run();
         const auto song = [this] { return m_library->findByPath("B/a.mp3"); };
@@ -694,18 +744,152 @@ private slots:
         QCOMPARE(m_library->count(), 1);
     }
 
+    // Nobody knows who has moved these, so nothing happens until somebody says which side is right.
+    void differentPlaces_data()
+    {
+        QTest::addColumn<QVariantMap>("decisions");
+        QTest::addColumn<QStringList>("here");
+        QTest::addColumn<QStringList>("there");
+        const QStringList computer{"New/Deep/a.mp3", "New/b.mp3", "c 'new'.mp3", "stays.mp3"};
+        const QStringList phone{"Old/Deep/a.mp3", "Old/b.mp3", "Old/c.mp3", "stays.mp3"};
+        QTest::newRow("leave alone") << QVariantMap() << computer << phone;
+        QTest::newRow("computer") << decide(PhoneSync::Elsewhere, PhoneSync::ComputerIsRight) << computer << computer;
+        QTest::newRow("phone") << decide(PhoneSync::Elsewhere, PhoneSync::PhoneIsRight) << phone << phone;
+        QTest::newRow("only one") << decide(PhoneSync::Elsewhere, PhoneSync::ComputerIsRight, "New/b.mp3") << computer
+                                  << QStringList({"New/b.mp3", "Old/Deep/a.mp3", "Old/c.mp3", "stays.mp3"});
+        QVariantMap mixed = decide(PhoneSync::Elsewhere, PhoneSync::PhoneIsRight);
+        mixed.insert(decide(PhoneSync::Elsewhere, PhoneSync::ComputerIsRight, "New/b.mp3"));
+        mixed.insert(decide(PhoneSync::Elsewhere, PhoneSync::LeaveAlone, "c 'new'.mp3"));
+        QTest::newRow("each its own way") << mixed << QStringList({"New/b.mp3", "Old/Deep/a.mp3", "c 'new'.mp3", "stays.mp3"})
+                                          << QStringList({"New/b.mp3", "Old/Deep/a.mp3", "Old/c.mp3", "stays.mp3"});
+    }
     void differentPlaces()
     {
-        put(m_music + "/X/h.mp3", "the same song");
-        put(m_phone + "/Y/h.mp3", "the same song");
+        QFETCH(QVariantMap, decisions);
+        QFETCH(QStringList, here);
+        QFETCH(QStringList, there);
+        const auto timeOf = [](const QByteArray &song) { return (1'600'000'000 + 100 * song[0]) * kSecond + 7; };
+        for (const auto &[mine, theirs] : {std::pair("New/Deep/a.mp3", "Old/Deep/a.mp3"), std::pair("New/b.mp3", "Old/b.mp3"), std::pair("c 'new'.mp3", "Old/c.mp3"),
+                                           std::pair("stays.mp3", "stays.mp3")}) {
+            const QByteArray song = QByteArray(theirs).split('/').constLast();
+            put(m_music + '/' + mine, song, timeOf(song));
+            put(m_phone + '/' + theirs, song, timeOf(song));
+        }
         compare();
         QCOMPARE(m_sync->files(), 0);
-        QCOMPARE(skipped(m_sync->plan()), QStringList({"X/h.mp3", "Y/h.mp3"}));
-        QVERIFY(m_sync->plan().skipped[0].reason.contains("Y/h.mp3"));
-        QVERIFY(QFile::rename(m_phone + "/Y", m_phone + "/X"));
-        compare();
-        QCOMPARE(m_sync->alike(), 1);
+        QCOMPARE(m_sync->undecided(), 3);
         QVERIFY(m_sync->plan().skipped.isEmpty());
+        const QStringList songs = m_sync->groups().constFirst().toMap()["names"].toStringList();
+        QCOMPARE(songs, QStringList({"a.mp3  ·  počítač New/Deep, telefon Old/Deep", "b.mp3  ·  počítač New, telefon Old", "počítač c 'new'.mp3, telefon Old/c.mp3"}));
+
+        m_sync->start(decisions);
+        wait();
+        QVERIFY(!m_sync->hasFailed());
+        QCOMPARE(files(m_music), here);
+        QCOMPARE(files(m_phone), there);
+        const int left = static_cast<int>(std::count_if(here.begin(), here.end(), [&there](const QString &name) { return !there.contains(name); }));
+        QCOMPARE(m_sync->undecided(), left);
+        QCOMPARE(m_sync->alike(), 4 - left);
+        QCOMPARE(m_sync->message(), left > 0 ? QString("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.") : QString("Hotovo, počítač i telefon mají stejnou hudbu."));
+        QVERIFY(files(m_trash).isEmpty());
+        for (const QString &name : here) {
+            QCOMPARE(modified(m_music + '/' + name), timeOf(read(m_music + '/' + name)));
+        }
+        for (const QString &name : there) {
+            QCOMPARE(modified(m_phone + '/' + name), timeOf(read(m_phone + '/' + name)));
+        }
+        // A folder that has lost its last song is gone, too.
+        QCOMPARE(QDir(m_music + "/New").exists(), here.contains("New/b.mp3"));
+        QCOMPARE(QDir(m_phone + "/Old").exists(), there.contains("Old/c.mp3"));
+        QVERIFY(QDir(m_music).exists() && QDir(m_phone).exists());
+        // From now on it is known that these belong together.
+        if (left == 0) {
+            QVERIFY(QFile::rename(m_phone + '/' + there.constLast(), m_phone + "/moved.mp3"));
+            compare();
+            QCOMPARE(places(m_sync->plan().movedThere), QStringList({"stays.mp3|moved.mp3"}));
+        }
+    }
+
+    // Somebody has put songs into other folders and wants them back, or not.
+    void movesTakenBack()
+    {
+        share({"A/1.mp3", "A/2.mp3", "A/3.mp3", "A/4.mp3", "A/5.mp3"});
+        const qint64 one = modified(m_music + "/A/1.mp3");
+        const qint64 two = modified(m_music + "/A/2.mp3");
+        QDir().mkpath(m_music + "/B");
+        QDir().mkpath(m_phone + "/C");
+        QVERIFY(QFile::rename(m_music + "/A/1.mp3", m_music + "/B/1.mp3"));
+        QVERIFY(QFile::rename(m_music + "/A/2.mp3", m_music + "/B/2.mp3"));
+        QVERIFY(QFile::rename(m_phone + "/A/3.mp3", m_phone + "/C/3.mp3"));
+        QVERIFY(QFile::rename(m_phone + "/A/4.mp3", m_phone + "/C/4.mp3"));
+        // New versions have to find their songs wherever they end.
+        put(m_phone + "/A/1.mp3", "one from the phone");
+        put(m_phone + "/C/3.mp3", "three", modified(m_music + "/A/3.mp3"));
+        put(m_music + "/A/4.mp3", "four from the computer", modified(m_music + "/A/4.mp3"));
+        markEdited("A/4.mp3", 7);
+        compare();
+        QCOMPARE(places(m_sync->plan().movedHere), QStringList({"B/1.mp3|A/1.mp3", "B/2.mp3|A/2.mp3"}));
+        QCOMPARE(places(m_sync->plan().movedThere), QStringList({"A/3.mp3|C/3.mp3", "A/4.mp3|C/4.mp3"}));
+        QVariantMap decisions = decide(PhoneSync::MovedHere, PhoneSync::PhoneIsRight);
+        decisions.insert(decide(PhoneSync::MovedThere, PhoneSync::ComputerIsRight));
+        decisions.insert(decide(PhoneSync::MovedThere, PhoneSync::PhoneIsRight, "A/3.mp3"));
+        run(decisions);
+        const QStringList both{"A/1.mp3", "A/2.mp3", "A/4.mp3", "A/5.mp3", "C/3.mp3"};
+        QCOMPARE(files(m_music), both);
+        QCOMPARE(files(m_phone), both);
+        for (const QString &folder : {m_music, m_phone}) {
+            QCOMPARE(read(folder + "/A/1.mp3"), QByteArray("one from the phone"));
+            QCOMPARE(read(folder + "/A/2.mp3"), QByteArray("old A/2.mp3"));
+            QCOMPARE(read(folder + "/C/3.mp3"), QByteArray("three"));
+            QCOMPARE(read(folder + "/A/4.mp3"), QByteArray("four from the computer"));
+        }
+        QCOMPARE(modified(m_music + "/A/1.mp3"), one);
+        QCOMPARE(modified(m_music + "/A/2.mp3"), two);
+        QVERIFY(!QDir(m_music + "/B").exists());
+        QCOMPARE(m_sync->alike(), 5);
+        compare();
+        QCOMPARE(m_sync->files() + m_sync->undecided(), 0);
+    }
+
+    // The song is the same, but only its place has been decided about.
+    void anotherPlaceAndAnotherVersion()
+    {
+        const qint64 t = 1'700'000'000 * kSecond;
+        put(m_music + "/A/a.mp3", "a longer version", t);
+        put(m_phone + "/B/a.mp3", "short", t);
+        markEdited("A/a.mp3", 7);
+        compare();
+        QCOMPARE(places(m_sync->plan().elsewhere), QStringList({"A/a.mp3|B/a.mp3"}));
+        QVERIFY(m_sync->plan().changedHere.isEmpty() && m_sync->plan().different.isEmpty());
+        m_sync->start(decide(PhoneSync::Elsewhere, PhoneSync::ComputerIsRight));
+        wait();
+        QCOMPARE(m_sync->message(), QString("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž."));
+        QCOMPARE(files(m_phone), QStringList({"A/a.mp3"}));
+        QCOMPARE(read(m_phone + "/A/a.mp3"), QByteArray("short"));
+        QCOMPARE(paths(m_sync->plan().changedHere), QStringList({"A/a.mp3"}));
+        run();
+        QCOMPARE(read(m_phone + "/A/a.mp3"), QByteArray("a longer version"));
+    }
+
+    // The folders of the phone are taken over by the computer. The library has to notice that these are
+    // still the same songs.
+    void aRearrangedSongKeepsItsStatistics()
+    {
+        makeSong(m_music + "/A/a.mp3", "One");
+        QDir().mkpath(m_phone + "/B");
+        QCOMPARE(QProcess::execute("cp", {"-p", m_music + "/A/a.mp3", m_phone + "/B/a.mp3"}), 0);
+        QSignalSpy finished(m_library.get(), &Library::scanFinished);
+        m_library->rescan();
+        QVERIFY(finished.wait(10000));
+        QTRY_VERIFY(m_library->findByPath("A/a.mp3"));
+        const qint64 id = m_library->findByPath("A/a.mp3")->id;
+        m_library->addPlay(id, 1000, 3000, true);
+        compare();
+        run(decide(PhoneSync::Elsewhere, PhoneSync::PhoneIsRight));
+        QTRY_VERIFY(m_library->findByPath("B/a.mp3"));
+        QCOMPARE(m_library->findByPath("B/a.mp3")->id, id);
+        QCOMPARE(m_library->findByPath("B/a.mp3")->playCount, 1);
+        QCOMPARE(m_library->count(), 1);
     }
 
     // The list of songs is sorted by time, so one that has to come back from the phone gets its own.
@@ -802,7 +986,7 @@ private slots:
         compare();
         QCOMPARE(m_sync->files(), 1);
         QVERIFY(QFile::remove(m_phone + "/b.mp3"));
-        m_sync->start(false, true); // was only about a.mp3
+        m_sync->start(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight)); // was only about a.mp3
         wait();
         QCOMPARE(m_sync->state(), PhoneSync::Ready);
         QVERIFY(m_sync->hasFailed());
@@ -812,7 +996,7 @@ private slots:
 
         // A folder that cannot be written to is no success.
         QVERIFY(QFile::setPermissions(m_music, QFile::ReadOwner | QFile::ExeOwner));
-        m_sync->start(false, true);
+        m_sync->start(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight));
         wait();
         QVERIFY(QFile::setPermissions(m_music, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         QVERIFY(m_sync->hasFailed());
@@ -821,7 +1005,7 @@ private slots:
         QVERIFY(files(m_trash).isEmpty());
 
         compare();
-        run(false, true);
+        run(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight));
         QCOMPARE(files(m_music), QStringList({"c.mp3"}));
         QCOMPARE(files(m_trash + "/files"), QStringList({"a.mp3", "b.mp3"}));
     }
@@ -866,7 +1050,7 @@ private slots:
         compare();
         QCOMPARE(m_sync->files(), 3);
         replaceProgram("rsync", "ln -sfn '" + empty.toUtf8() + "' '" + link.toUtf8() + "'\nexit 12\n");
-        m_sync->start(true, false);
+        m_sync->start(decide(PhoneSync::GoneHere, PhoneSync::ComputerIsRight));
         wait();
         QVERIFY(m_sync->hasFailed());
         QVERIFY2(m_sync->message().startsWith("Spojení s telefonem se přerušilo"), qPrintable(m_sync->message()));
@@ -895,11 +1079,11 @@ private slots:
                 markEdited("a.mp3", 200); // it is not known whether this one has gone with it
             }
         });
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
-        QCOMPARE(m_sync->message(), QString("Hotovo, ale mezitím přibylo něco dalšího."));
+        QCOMPARE(m_sync->message(), QString("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž."));
         QCOMPARE(paths(m_sync->plan().changedHere), QStringList({"a.mp3"}));
-        QCOMPARE(m_sync->different(), 0);
+        QCOMPARE(m_sync->undecided(), 0);
         m_sync->disconnect(this);
         run();
         QCOMPARE(read(m_phone + "/a.mp3"), QByteArray("first edit"));
@@ -920,14 +1104,14 @@ private slots:
                 markEdited("a.mp3", 300);
             }
         });
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
         QVERIFY2(m_sync->message().contains("se mezitím v počítači změnil"), qPrintable(m_sync->message()));
         QCOMPARE(read(m_music + "/a.mp3"), QByteArray("new a.mp3"));
         QVERIFY(files(m_trash).isEmpty());
-        QCOMPARE(m_sync->different(), 1); // and now somebody has to choose
+        QCOMPARE(m_sync->undecided(), 1); // and now somebody has to choose
     }
 
     void aSongMovedDuringTheWork()
@@ -942,7 +1126,7 @@ private slots:
                 QVERIFY(QFile::rename(m_music + "/a.mp3", m_music + "/Elsewhere/a.mp3"));
             }
         });
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
@@ -973,7 +1157,7 @@ private slots:
                 put(m_phone + "/b.mp3", "theirs, b");
             }
         });
-        m_sync->start(true, false);
+        m_sync->start(decide(PhoneSync::GoneHere, PhoneSync::ComputerIsRight));
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
@@ -1002,7 +1186,7 @@ private slots:
                 m_settings->setPhoneFolder("Music/Other");
             }
         });
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         m_sync->disconnect(this);
         QCOMPARE(m_sync->state(), PhoneSync::Idle); // the result belongs to a folder that nobody wants to see now
@@ -1023,7 +1207,7 @@ private slots:
         replaceProgram("mv", "trap '' TERM\nsleep 60 &\nwait\nsleep 60\n");
         QElapsedTimer timer;
         timer.start();
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         QVERIFY(timer.elapsed() < 8000);
         QCOMPARE(m_sync->state(), PhoneSync::Idle);
@@ -1037,7 +1221,7 @@ private slots:
         compare();
         m_sync->setPatience(std::chrono::seconds(2));
         timer.start();
-        m_sync->start(false, false);
+        m_sync->start();
         QTRY_COMPARE(m_sync->state(), PhoneSync::Working);
         QTest::qWait(300);
         m_sync->stop();
@@ -1074,7 +1258,7 @@ private slots:
                 QVERIFY(QFile::rename(m_folder->filePath("phone"), m_folder->filePath("away")));
             }
         });
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
@@ -1082,7 +1266,7 @@ private slots:
         QCOMPARE(read(m_music + "/a.mp3"), QByteArray("from the phone, longer"));
         QVERIFY(QFile::rename(m_folder->filePath("away"), m_folder->filePath("phone")));
         compare();
-        QCOMPARE(m_sync->files() + m_sync->different(), 0);
+        QCOMPARE(m_sync->files() + m_sync->undecided(), 0);
     }
 
     // Not every phone lets a file be replaced in one step.
@@ -1186,7 +1370,7 @@ private slots:
         put(m_music + "/c.mp3", "c");
         compare();
         QFile::setPermissions(m_music + "/b.mp3", {});
-        m_sync->start(false, false);
+        m_sync->start();
         wait();
         QVERIFY(m_sync->hasFailed());
         QCOMPARE(m_sync->state(), PhoneSync::Ready);
@@ -1227,7 +1411,9 @@ private slots:
         compare();
         QCOMPARE(skipped(m_sync->plan()), QStringList({"One", "Two", "link.mp3"}));
         QCOMPARE(m_sync->files(), 2);
-        m_sync->start(true, true);
+        QVariantMap decisions = decide(PhoneSync::GoneHere, PhoneSync::ComputerIsRight);
+        decisions.insert(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight));
+        m_sync->start(decisions);
         wait();
         QVERIFY(!m_sync->hasFailed());
         QCOMPARE(m_sync->message(), QString("Hotovo, až na vynechané soubory."));
@@ -1245,10 +1431,10 @@ private slots:
         }
         put(m_music + "/0.mp3", "older", 1'600'000'000 * kSecond);
         compare();
-        QCOMPARE(m_sync->different(), 1);
+        QCOMPARE(m_sync->undecided(), 1);
         QList<double> progress;
         connect(m_sync.get(), &PhoneSync::progressChanged, this, [&] { progress.append(m_sync->progress()); });
-        m_sync->start(false, false, PhoneSync::TakeNewer);
+        m_sync->start(decide(PhoneSync::Different, PhoneSync::NewerIsRight));
         QTRY_VERIFY_WITH_TIMEOUT(m_sync->progress() > 0.0 || !m_sync->isBusy(), 10000);
         m_sync->stop();
         wait();
@@ -1258,9 +1444,9 @@ private slots:
             QVERIFY(size == big.size() || (name == "0.mp3" && size == 5)); // whole files or none
         }
         QCOMPARE(files(m_phone).size(), 4);
-        if (m_sync->files() + m_sync->different() > 0) {
+        if (m_sync->files() + m_sync->undecided() > 0) {
             QCOMPARE(m_sync->message(), QString("Zastaveno. Co se stihlo přenést, zůstalo."));
-            run(false, false, PhoneSync::TakeNewer);
+            run(decide(PhoneSync::Different, PhoneSync::NewerIsRight));
         }
         m_sync->disconnect(this);
         QCOMPARE(files(m_music).size(), 4);

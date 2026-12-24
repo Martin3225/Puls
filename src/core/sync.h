@@ -58,12 +58,12 @@ struct SyncedState
 };
 using Manifest = QHash<QString, SyncedState>; // by Files::nameKey()
 
+// Places are those of the present. Moves come first, so a file may have to be looked for elsewhere
+// when its turn comes.
 struct SyncItem
 {
-    // Places are those after the moves, which come first.
     QString path; // on the side the file comes from
     QString to; // on the other side, where the folders may be spelled differently
-    QString from; // the old place of a moved file
     qint64 size = 0;
     qint64 time = 0; // which the file used to have on the computer, if it returns there
     // Only for files that differ. `path` and `size` are those of the computer.
@@ -71,6 +71,17 @@ struct SyncItem
     int newer = 0; // 1: the version of the computer, -1: that of the phone, 0: nobody knows
 
     bool operator==(const SyncItem &) const = default;
+};
+
+// A song that each side keeps in another place.
+struct SyncMove
+{
+    QString here; // on the computer; the phone has room for it there
+    QString there; // in the phone
+    QString hereAsThere; // its place on the computer if the phone is right
+    qint64 size = 0;
+
+    bool operator==(const SyncMove &) const = default;
 };
 
 struct SyncPlan
@@ -87,8 +98,9 @@ struct SyncPlan
     QList<SyncItem> toComputer;
     QList<SyncItem> changedHere; // on the computer only, so the phone gets the new version
     QList<SyncItem> changedThere;
-    QList<SyncItem> movedHere; // on the computer, so the phone has to follow
-    QList<SyncItem> movedThere;
+    QList<SyncMove> movedHere; // on the computer, so the phone has to follow
+    QList<SyncMove> movedThere;
+    QList<SyncMove> elsewhere; // nobody remembers which side has moved these
     QList<SyncItem> goneHere; // used to be on both sides, now only the phone has it
     QList<SyncItem> goneThere;
     QList<SyncItem> different; // two versions, and nothing says which one is the right one
@@ -119,8 +131,16 @@ struct BothSides
     Listing computer;
     Listing phone;
 };
+// The moves that were chosen, from the old places to the new ones.
+struct SyncMoves
+{
+    QHash<QString, QString> here;
+    QHash<QString, QString> inPhone;
+
+    bool isEmpty() const { return here.isEmpty() && inPhone.isEmpty(); }
+};
 // How it looks when the files that are to be moved have been moved.
-void applyMoves(const SyncPlan &plan, BothSides &sides, Edits &edits);
+void applyMoves(const SyncMoves &moves, BothSides &sides, Edits &edits);
 
 // What was synchronised is remembered for each `place` apart: one phone and one pair of folders.
 Manifest loadManifest(Database &database, const QString &place);
@@ -140,9 +160,10 @@ struct SyncCopy
 // times may differ. `before` and `edits` have to be those from before the copying.
 void rememberCopies(Database &database, const QString &place, const QList<SyncCopy> &copies, const Listing &before, const BothSides &after, const Edits &edits);
 // Files that have changed their place on both sides keep what is known about them.
-void rememberMoves(Database &database, const QString &place, const QList<SyncItem> &moves, const BothSides &after);
+void rememberMoves(Database &database, const QString &place, const SyncMoves &moves, const BothSides &after);
 
 // Work on the computer's side. Both give an empty string or what went wrong.
+// Folders that are empty after a move disappear.
 QString moveFile(const QString &root, const QString &from, const QString &to);
 // Moves a file that has arrived from the phone to its place. If it is to replace a version, that has
 // to be the one that is known; it passes on its time and goes to the trash. Any other file gets the

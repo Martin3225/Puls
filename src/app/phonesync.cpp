@@ -56,11 +56,13 @@ const QString kChanged = QStringLiteral("puls-changed: ");
 const QString kCommon = QStringLiteral(R"sh(
 alive() { test -d "$0" || { echo 'Transport endpoint is not connected' >&2; exit 255; }; }
 changed() { alive; printf 'puls-changed: %s\n' "$1" >&2; exit 1; }
+# Folders that $1 has left empty disappear.
+tidy() { folder=${1%/*}; while test "$folder" != "$0" && rmdir -- "$folder" 2>/dev/null; do folder=${folder%/*}; done; }
 )sh");
 // Moves $1 to $2, but never over an existing file. $3 is the name to report.
 const QString kMove = kCommon + QStringLiteral(R"sh(
 test -f "$1" || changed "$3"
-mkdir -p -- "$(dirname -- "$2")" && mv -n -T -- "$1" "$2" && printf '\0'
+mkdir -p -- "$(dirname -- "$2")" && mv -n -T -- "$1" "$2" && tidy "$1" && printf '\0'
 )sh");
 // Puts $1 in the place of $2, whose size and time are $3, and prints the name $4. The new version is
 // complete when that happens. Not every phone lets a file be replaced in one step.
@@ -74,7 +76,7 @@ printf '%s\0' "$4"
 const QString kDelete = kCommon + QStringLiteral(R"sh(
 state=$(stat -c '%s %Y' -- "$1" 2>/dev/null) || { alive; exit 0; }
 test "$state" = "$2" || changed "$3"
-rm -f -- "$1" && printf '\0'
+rm -f -- "$1" && tidy "$1" && printf '\0'
 )sh");
 const QString kDeleteEmpty = kCommon + QStringLiteral(R"sh(
 alive
@@ -122,10 +124,24 @@ QByteArray joined(const QStringList &paths)
     return list;
 }
 
-qint64 bytesOf(const QList<SyncItem> &items)
+// How the user's decisions call a file.
+QString keyOf(const SyncItem &item)
+{
+    return item.path;
+}
+QString keyOf(const SyncMove &move)
+{
+    return move.here;
+}
+QString keyOf(const SyncPlan::Skipped &item)
+{
+    return item.path;
+}
+
+qint64 bytesOf(const auto &items)
 {
     qint64 bytes = 0;
-    for (const SyncItem &item : items) {
+    for (const auto &item : items) {
         bytes += item.size;
     }
     return bytes;
@@ -488,12 +504,12 @@ void PhoneSync::compare()
     }
 }
 
-void PhoneSync::start(bool deleteInPhone, bool deleteInComputer, int different)
+void PhoneSync::start(const QVariantMap &decisions)
 {
     // The list may have been on the screen for hours. Before anything is touched, both sides are
     // read once more, and only if they still ask for the same the work begins.
     if (m_state == Ready) {
-        m_decision = Decision{deleteInPhone, deleteInComputer, different, m_place};
+        m_decision = Decision{decisions, m_place};
         begin();
     }
 }
@@ -606,7 +622,7 @@ void PhoneSync::listed()
     }
     if (const auto decision = std::exchange(m_decision, std::nullopt)) {
         if (decision->place == m_place && shown.wantsTheSameAs(m_plan)) {
-            carryOut(*decision);
+            carryOut(decision->choices);
             return;
         }
         setState(Ready, tr("Mezitím se něco změnilo. Projdi si to prosím znovu."), true);
@@ -627,9 +643,9 @@ void PhoneSync::finished()
         message = explain(m_errors.constFirst());
         trouble = true;
     } else if (files() > 0) {
-        message = tr("Hotovo, ale mezitím přibylo něco dalšího.");
-    } else if (!m_plan.different.isEmpty()) {
-        message = tr("Hotovo. Rozdílné verze zůstaly, jak byly.");
+        message = tr("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž.");
+    } else if (undecided() > 0) {
+        message = tr("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.");
     } else if (!m_plan.skipped.isEmpty()) {
         message = tr("Hotovo, až na vynechané soubory.");
     } else {
@@ -646,23 +662,32 @@ QVariantList PhoneSync::groups() const
 {
     static constexpr qsizetype kShownNames = 200;
     QVariantList groups;
-    const auto add = [&groups](Kind kind, const auto &items, qint64 bytes, const auto &describe, const QVariantMap &more = {}) {
+    const auto add = [&groups](Kind kind, const auto &items, qint64 bytes, const auto &describe) {
         if (items.isEmpty()) {
             return;
         }
+        QStringList keys;
         QStringList names;
         for (const auto &item : items.first(std::min(items.size(), kShownNames))) {
+            keys.append(keyOf(item));
             names.append(describe(item));
         }
-        QVariantMap group{{QStringLiteral("kind"), kind},
-                          {QStringLiteral("files"), items.size()},
-                          {QStringLiteral("bytes"), static_cast<double>(bytes)},
-                          {QStringLiteral("names"), names}};
-        group.insert(more);
-        groups.append(group);
+        groups.append(QVariantMap{{QStringLiteral("kind"), kind},
+                                  {QStringLiteral("choice"), usualChoice(kind)},
+                                  {QStringLiteral("files"), items.size()},
+                                  {QStringLiteral("bytes"), static_cast<double>(bytes)},
+                                  {QStringLiteral("keys"), keys},
+                                  {QStringLiteral("names"), names}});
     };
     const auto name = [](const SyncItem &item) { return item.path; };
-    const auto move = [](const SyncItem &item) { return item.from + QStringLiteral("  →  ") + item.to; };
+    const auto places = [](const SyncMove &move) {
+        const QString file = Files::fileName(move.here);
+        if (file != Files::fileName(move.there)) {
+            return tr("počítač %1, telefon %2").arg(move.here, move.there);
+        }
+        const auto folder = [](const QString &path) { return path.contains(u'/') ? path.section(u'/', 0, -2) : tr("hlavní složka"); };
+        return tr("%1  ·  počítač %2, telefon %3").arg(file, folder(move.here), folder(move.there));
+    };
     const auto versions = [](const SyncItem &item) {
         const QString newer = item.newer > 0 ? tr("novější je v počítači") : item.newer < 0 ? tr("novější je v telefonu") : tr("stejně staré");
         return tr("%1  ·  počítač %2, telefon %3, %4").arg(item.path, App::size(static_cast<double>(item.size)), App::size(static_cast<double>(item.otherSize)), newer);
@@ -671,14 +696,12 @@ QVariantList PhoneSync::groups() const
     add(ToComputer, m_plan.toComputer, bytesOf(m_plan.toComputer), name);
     add(ChangedHere, m_plan.changedHere, bytesOf(m_plan.changedHere), name);
     add(ChangedThere, m_plan.changedThere, bytesOf(m_plan.changedThere), name);
-    add(MovedHere, m_plan.movedHere, bytesOf(m_plan.movedHere), move);
-    add(MovedThere, m_plan.movedThere, bytesOf(m_plan.movedThere), move);
+    add(MovedHere, m_plan.movedHere, bytesOf(m_plan.movedHere), places);
+    add(MovedThere, m_plan.movedThere, bytesOf(m_plan.movedThere), places);
+    add(Elsewhere, m_plan.elsewhere, bytesOf(m_plan.elsewhere), places);
     add(GoneHere, m_plan.goneHere, bytesOf(m_plan.goneHere), name);
     add(GoneThere, m_plan.goneThere, bytesOf(m_plan.goneThere), name);
-    const auto newer = [this](int side) {
-        return static_cast<int>(std::count_if(m_plan.different.begin(), m_plan.different.end(), [side](const SyncItem &item) { return item.newer == side; }));
-    };
-    add(Different, m_plan.different, bytesOf(m_plan.different), versions, {{QStringLiteral("newerHere"), newer(1)}, {QStringLiteral("newerThere"), newer(-1)}});
+    add(Different, m_plan.different, bytesOf(m_plan.different), versions);
     add(Skipped, m_plan.skipped, 0, [](const SyncPlan::Skipped &item) { return item.path + QStringLiteral("  ·  ") + item.reason; });
     return groups;
 }
@@ -702,28 +725,106 @@ QString PhoneSync::stagingIn(const QString &folder)
     return folder + u'/' + kStagingFolder;
 }
 
-void PhoneSync::carryOut(const Decision &decision)
+PhoneSync::Choice PhoneSync::usualChoice(Kind kind)
 {
-    QList<SyncItem> toPhone = m_plan.toPhone;
-    QList<SyncItem> toComputer = m_plan.toComputer;
-    QList<SyncItem> newerForPhone = m_plan.changedHere;
-    QList<SyncItem> newerForComputer = m_plan.changedThere;
-    if (!decision.deleteInComputer) {
-        toPhone += m_plan.goneThere;
+    switch (kind) {
+    case ToPhone:
+    case ChangedHere:
+    case MovedHere:
+    case GoneThere:
+        return ComputerIsRight;
+    case ToComputer:
+    case ChangedThere:
+    case MovedThere:
+    case GoneHere:
+        return PhoneIsRight;
+    case Elsewhere:
+    case Different:
+    case Skipped:
+        break;
     }
-    if (!decision.deleteInPhone) {
-        toComputer += m_plan.goneHere;
-    }
-    for (const SyncItem &item : std::as_const(m_plan.different)) {
-        const int side = decision.different == TakeNewer ? item.newer : decision.different == TakeFromComputer ? 1 : decision.different == TakeFromPhone ? -1 : 0;
-        if (side > 0) {
-            newerForPhone.append(item);
-        } else if (side < 0) {
-            newerForComputer.append({.path = item.to, .to = item.path, .size = item.otherSize});
+    return LeaveAlone;
+}
+
+PhoneSync::Work PhoneSync::workFor(const QVariantMap &decisions) const
+{
+    Work work;
+    const auto decide = [&decisions](Kind kind, const auto &items, const auto &carryOut) {
+        const QString number = QString::number(kind);
+        const QVariant all = decisions.value(number, usualChoice(kind));
+        for (const auto &item : items) {
+            carryOut(item, decisions.value(number + u':' + keyOf(item), all).toInt());
         }
+    };
+    const auto onlyHere = [&work](const SyncItem &item, int choice) {
+        if (choice == ComputerIsRight) {
+            work.toPhone.append(item);
+        } else if (choice == PhoneIsRight) {
+            work.deletedHere.append(item.path);
+        }
+    };
+    const auto onlyInPhone = [&work](const SyncItem &item, int choice) {
+        if (choice == PhoneIsRight) {
+            work.toComputer.append(item);
+        } else if (choice == ComputerIsRight) {
+            work.deletedInPhone.append(item.path);
+        }
+    };
+    const auto inTwoPlaces = [&work](const SyncMove &move, int choice) {
+        if (choice == ComputerIsRight) {
+            work.moves.inPhone.insert(move.there, move.here);
+        } else if (choice == PhoneIsRight) {
+            work.moves.here.insert(move.here, move.hereAsThere);
+        }
+    };
+    decide(ToPhone, m_plan.toPhone, onlyHere);
+    decide(GoneThere, m_plan.goneThere, onlyHere);
+    decide(ToComputer, m_plan.toComputer, onlyInPhone);
+    decide(GoneHere, m_plan.goneHere, onlyInPhone);
+    decide(MovedHere, m_plan.movedHere, inTwoPlaces);
+    decide(MovedThere, m_plan.movedThere, inTwoPlaces);
+    decide(Elsewhere, m_plan.elsewhere, inTwoPlaces);
+    const auto placeHere = [&work](const QString &path) { return work.moves.here.value(path, path); };
+    const auto placeInPhone = [&work](const QString &path) { return work.moves.inPhone.value(path, path); };
+    const auto giveToPhone = [&](const QString &here, const QString &there, qint64 size) {
+        work.versionsForPhone.append({.path = placeHere(here), .to = placeInPhone(there), .size = size});
+    };
+    const auto giveToComputer = [&](const QString &here, const QString &there, qint64 size) {
+        work.versionsForComputer.append({.path = placeInPhone(there), .to = placeHere(here), .size = size});
+    };
+    for (const SyncItem &item : m_plan.changedHere) {
+        giveToPhone(item.path, item.to, item.size);
     }
+    for (const SyncItem &item : m_plan.changedThere) {
+        giveToComputer(item.to, item.path, item.size);
+    }
+    decide(Different, m_plan.different, [&](const SyncItem &item, int choice) {
+        const int side = choice == NewerIsRight ? item.newer : choice == ComputerIsRight ? 1 : choice == PhoneIsRight ? -1 : 0;
+        if (side > 0) {
+            giveToPhone(item.path, item.to, item.size);
+        } else if (side < 0) {
+            giveToComputer(item.path, item.to, item.otherSize);
+        }
+    });
+    return work;
+}
+
+QVariantMap PhoneSync::outcome(const QVariantMap &decisions) const
+{
+    const Work work = workFor(decisions);
+    const qsizetype deleted = work.deletedHere.size() + work.deletedInPhone.size();
+    return {{QStringLiteral("files"), work.toPhone.size() + work.toComputer.size() + work.versionsForPhone.size() + work.versionsForComputer.size() + work.moves.here.size()
+                                          + work.moves.inPhone.size() + deleted},
+            {QStringLiteral("deletedHere"), work.deletedHere.size()},
+            {QStringLiteral("deletedInPhone"), work.deletedInPhone.size()},
+            {QStringLiteral("replacedInPhone"), work.versionsForPhone.size() - m_plan.changedHere.size()}};
+}
+
+void PhoneSync::carryOut(const QVariantMap &decisions)
+{
+    const Work work = workFor(decisions);
     const QString root = m_root;
-    const qint64 incoming = bytesOf(toComputer) + bytesOf(newerForComputer);
+    const qint64 incoming = bytesOf(work.toComputer) + bytesOf(work.versionsForComputer);
     if (incoming > 0 && QStorageInfo(root).bytesAvailable() < incoming + 200'000'000) {
         setState(Ready, tr("V počítači není dost místa."), true);
         emit planChanged();
@@ -732,18 +833,18 @@ void PhoneSync::carryOut(const Decision &decision)
 
     // From here on every file is looked for where it will be after the moves.
     BothSides sides{std::exchange(m_here.files, {}), std::exchange(m_there.files, {})};
-    applyMoves(m_plan, sides, m_edits);
+    applyMoves(work.moves, sides, m_edits);
     m_here.files = std::move(sides.computer);
     m_there.files = std::move(sides.phone);
 
     m_copies.clear();
     m_arrivals.clear();
     m_placed.clear();
-    m_moves = m_plan.movedHere + m_plan.movedThere;
+    m_moves = work.moves;
     m_steps.clear();
     m_landing.clear();
     m_done = m_step = 0;
-    m_total = bytesOf(toPhone) + bytesOf(newerForPhone) + incoming;
+    m_total = bytesOf(work.toPhone) + bytesOf(work.versionsForPhone) + incoming;
     m_current.clear();
     m_speed = 0.0;
     setState(Working);
@@ -752,12 +853,12 @@ void PhoneSync::carryOut(const Decision &decision)
     // Nobody else would ever clean up what a cut-off transfer has left in the phone. Empty files are of
     // the same kind, but they are only a trouble where a song should be.
     QSet<QString> expected;
-    for (const SyncItem &item : std::as_const(toPhone)) {
+    for (const SyncItem &item : work.toPhone) {
         expected.insert(item.to);
     }
     QSet<QString> expectedNames;
-    for (const SyncItem &item : toPhone + m_plan.movedHere) {
-        expectedNames.insert(Files::nameKey(item.to));
+    for (const QString &path : expected + QSet<QString>(work.moves.inPhone.cbegin(), work.moves.inPhone.cend())) {
+        expectedNames.insert(Files::nameKey(path));
     }
     QStringList rubbish;
     for (const QString &leftover : std::as_const(m_there.leftovers)) {
@@ -780,12 +881,12 @@ void PhoneSync::carryOut(const Decision &decision)
         m_steps.push_back({.work = [this, inTheWay] { runInPhone(kDeleteEmpty, 1, inTheWay); }});
     }
 
-    if (!m_plan.movedThere.isEmpty()) {
-        m_steps.push_back({.inPhone = false, .work = [this, root, moves = m_plan.movedThere] {
+    if (!work.moves.here.isEmpty()) {
+        m_steps.push_back({.inPhone = false, .work = [this, root, moves = work.moves.here] {
             inBackground([root, moves] {
                 Outcome outcome;
-                for (const SyncItem &move : moves) {
-                    if (const QString error = moveFile(root, move.from, move.to); !error.isEmpty()) {
+                for (auto move = moves.cbegin(); move != moves.cend(); ++move) {
+                    if (const QString error = moveFile(root, move.key(), move.value()); !error.isEmpty()) {
                         outcome.errors.append(error);
                     }
                 }
@@ -793,10 +894,10 @@ void PhoneSync::carryOut(const Decision &decision)
             });
         }});
     }
-    if (!m_plan.movedHere.isEmpty()) {
+    if (!work.moves.inPhone.isEmpty()) {
         QStringList names;
-        for (const SyncItem &move : std::as_const(m_plan.movedHere)) {
-            names << m_folder + u'/' + move.from << m_folder + u'/' + move.to << move.from;
+        for (auto move = work.moves.inPhone.cbegin(); move != work.moves.inPhone.cend(); ++move) {
+            names << m_folder + u'/' + move.key() << m_folder + u'/' + move.value() << move.key();
         }
         m_steps.push_back({.work = [this, names] { runInPhone(kMove, 3, names); }});
     }
@@ -804,34 +905,34 @@ void PhoneSync::carryOut(const Decision &decision)
         m_steps.push_back({.inPhone = false, .work = [this] { letLibraryCatchUp(); }});
     }
 
-    if (!newerForPhone.isEmpty()) {
+    if (!work.versionsForPhone.isEmpty()) {
         QStringList names;
-        for (const SyncItem &item : std::as_const(newerForPhone)) {
+        for (const SyncItem &item : work.versionsForPhone) {
             names << staging() + u'/' + item.path << m_folder + u'/' + item.to << stateText(m_there.files.value(item.to)) << item.path;
             m_copies.append({.here = item.path, .there = item.to});
         }
-        m_steps.push_back({.work = [this, root, newerForPhone, names] {
+        m_steps.push_back({.work = [this, root, versions = work.versionsForPhone, names] {
             m_landing.push_back({.work = [this, names] { runInPhone(kReplace, 4, names); }});
             m_landing.push_back({.work = [this] { runWithPhone(QStringLiteral("rm"), {QStringLiteral("-rf"), QStringLiteral("--"), staging()}); }});
-            copy(root, staging(), newerForPhone);
+            copy(root, staging(), versions);
         }});
     }
-    if (!toPhone.isEmpty()) {
-        for (const SyncItem &item : std::as_const(toPhone)) {
+    if (!work.toPhone.isEmpty()) {
+        for (const SyncItem &item : work.toPhone) {
             m_copies.append({.here = item.path, .there = item.to, .confirmed = true});
         }
-        m_steps.push_back({.work = [this, root, toPhone] { copy(root, m_folder, toPhone, {QStringLiteral("--ignore-existing")}); }});
+        m_steps.push_back({.work = [this, root, songs = work.toPhone] { copy(root, m_folder, songs, {QStringLiteral("--ignore-existing")}); }});
     }
 
     if (incoming > 0) {
         const QString waiting = stagingIn(root);
-        for (const SyncItem &item : std::as_const(toComputer)) {
+        for (const SyncItem &item : work.toComputer) {
             m_arrivals.insert(item.to, {.file = waiting + u'/' + item.path, .path = item.to, .time = item.time});
         }
-        for (const SyncItem &item : std::as_const(newerForComputer)) {
+        for (const SyncItem &item : work.versionsForComputer) {
             m_arrivals.insert(item.to, {.file = waiting + u'/' + item.path, .path = item.to, .known = m_here.files.value(item.to)});
         }
-        for (const SyncItem &item : toComputer + newerForComputer) {
+        for (const SyncItem &item : work.toComputer + work.versionsForComputer) {
             m_arrivals[item.to].phoneTime = m_there.files.value(item.path).mtime;
         }
         for (const SyncItem &item : std::as_const(m_plan.goneHere)) {
@@ -842,7 +943,7 @@ void PhoneSync::carryOut(const Decision &decision)
         m_steps.push_back({.inPhone = false, .work = [this, waiting] {
             inBackground([waiting] { return Outcome{QDir().mkpath(waiting) ? QStringList() : QStringList(tr("Do složky s hudbou nejde zapisovat.")), {}}; });
         }});
-        m_steps.push_back({.work = [this, root, waiting, items = toComputer + newerForComputer] {
+        m_steps.push_back({.work = [this, root, waiting, items = work.toComputer + work.versionsForComputer] {
             m_landing.push_back({.inPhone = false, .work = [this, root, waiting] {
                 inBackground([root, waiting, arrivals = m_arrivals] {
                     Outcome outcome;
@@ -870,17 +971,17 @@ void PhoneSync::carryOut(const Decision &decision)
         }});
     }
 
-    if (decision.deleteInPhone && !m_plan.goneHere.isEmpty()) {
+    if (!work.deletedInPhone.isEmpty()) {
         QStringList names;
-        for (const SyncItem &item : std::as_const(m_plan.goneHere)) {
-            names << m_folder + u'/' + item.path << stateText(m_there.files.value(item.path)) << item.path;
+        for (const QString &path : work.deletedInPhone) {
+            names << m_folder + u'/' + path << stateText(m_there.files.value(path)) << path;
         }
         m_steps.push_back({.work = [this, names] { runInPhone(kDelete, 3, names); }});
     }
-    if (decision.deleteInComputer && !m_plan.goneThere.isEmpty()) {
+    if (!work.deletedHere.isEmpty()) {
         QHash<QString, FileState> files;
-        for (const SyncItem &item : std::as_const(m_plan.goneThere)) {
-            files.insert(item.path, m_here.files.value(item.path));
+        for (const QString &path : work.deletedHere) {
+            files.insert(path, m_here.files.value(path));
         }
         m_steps.push_back({.inPhone = false, .work = [this, root, files] {
             inBackground([root, files] {

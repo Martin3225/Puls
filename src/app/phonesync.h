@@ -44,11 +44,11 @@ class PhoneSync : public QObject
     Q_PROPERTY(QString phoneId READ phoneId NOTIFY phonesChanged)
     Q_PROPERTY(QString phoneName READ phoneName NOTIFY phonesChanged)
     Q_PROPERTY(bool reachable READ isReachable NOTIFY phonesChanged)
-    // {kind, files, bytes, names} and for different versions also {newerHere, newerThere}; only the
-    // first names of long lists
+    // {kind, choice, files, bytes, keys, names}; only the first names of long lists. `choice` is what
+    // happens to them unless the user decides otherwise.
     Q_PROPERTY(QVariantList groups READ groups NOTIFY planChanged)
     Q_PROPERTY(int files READ files NOTIFY planChanged) // to be copied or moved without any decision
-    Q_PROPERTY(int different READ different NOTIFY planChanged) // these need one
+    Q_PROPERTY(int undecided READ undecided NOTIFY planChanged) // these need one
     Q_PROPERTY(double bytes READ bytes NOTIFY planChanged)
     Q_PROPERTY(int alike READ alike NOTIFY planChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
@@ -65,9 +65,11 @@ public:
         Checking,
     };
     Q_ENUM(State)
-    enum Kind { ToPhone, ToComputer, ChangedHere, ChangedThere, MovedHere, MovedThere, GoneHere, GoneThere, Different, Skipped };
+    enum Kind { ToPhone, ToComputer, ChangedHere, ChangedThere, MovedHere, MovedThere, Elsewhere, GoneHere, GoneThere, Different, Skipped };
     Q_ENUM(Kind)
-    enum Choice { LeaveAlone, TakeNewer, TakeFromComputer, TakeFromPhone };
+    // The side that is right gives the other one its version of a song and its folder. What it does not
+    // have, the other one loses. Only differences that need a decision can be left alone.
+    enum Choice { LeaveAlone, NewerIsRight, ComputerIsRight, PhoneIsRight };
     Q_ENUM(Choice)
 
     PhoneSync(Database &database, Library &library, Settings &settings, QObject *parent);
@@ -88,7 +90,7 @@ public:
     bool isReachable() const { return phone().value(QStringLiteral("reachable")).toBool(); }
     QVariantList groups() const;
     int files() const;
-    int different() const { return static_cast<int>(m_plan.different.size()); }
+    int undecided() const { return static_cast<int>(m_plan.different.size() + m_plan.elsewhere.size()); }
     double bytes() const;
     int alike() const { return static_cast<int>(m_plan.same.size()); }
     double progress() const { return m_total > 0 ? std::min(1.0, static_cast<double>(m_done + m_step) / static_cast<double>(m_total)) : 0.0; }
@@ -98,9 +100,12 @@ public:
 
     Q_INVOKABLE void search(); // asks the phones around to answer
     Q_INVOKABLE void compare();
-    // Files that vanished from one side come back to it, or are deleted from the other one as well.
-    // `different` is a Choice: what to do where each side has a version of its own.
-    Q_INVOKABLE void start(bool deleteInPhone, bool deleteInComputer, int different = LeaveAlone);
+    // Decisions are the choices for whole kinds, by their number, and for single songs, by "kind:key".
+    // Without any, nothing is lost: songs are copied, moves are followed and the rest is left alone.
+    Q_INVOKABLE void start(const QVariantMap &decisions = {});
+    // What decisions would lead to: the numbers of {files} that are touched at all and of those that
+    // are {deletedHere}, {deletedInPhone} and {replacedInPhone} although they may be the newer ones.
+    Q_INVOKABLE QVariantMap outcome(const QVariantMap &decisions) const;
     Q_INVOKABLE void stop();
     // How long a phone may say nothing before it is given up.
     void setPatience(std::chrono::milliseconds patience) { m_patience = patience; }
@@ -124,10 +129,19 @@ private:
     };
     struct Decision
     {
-        bool deleteInPhone = false;
-        bool deleteInComputer = false;
-        int different = LeaveAlone;
+        QVariantMap choices;
         QString place;
+    };
+    // What decisions make of the plan. Files are where they will be after the moves.
+    struct Work
+    {
+        SyncMoves moves;
+        QList<SyncItem> toPhone; // new ones
+        QList<SyncItem> toComputer;
+        QList<SyncItem> versionsForPhone; // in the place of others
+        QList<SyncItem> versionsForComputer;
+        QStringList deletedInPhone;
+        QStringList deletedHere;
     };
     // A file on its way from the phone.
     struct Arrival
@@ -162,7 +176,9 @@ private:
     void list();
     void listed();
     void finished();
-    void carryOut(const Decision &decision);
+    static Choice usualChoice(Kind kind);
+    Work workFor(const QVariantMap &decisions) const;
+    void carryOut(const QVariantMap &decisions);
     void next();
     void inBackground(const std::function<Outcome()> &job); // on another thread, then `next`
     void letLibraryCatchUp();
@@ -218,7 +234,7 @@ private:
     QStringList m_errors;
     QList<SyncCopy> m_copies; // to the phone
     QHash<QString, Arrival> m_arrivals; // from it, by the place on the computer
-    QList<SyncItem> m_moves;
+    SyncMoves m_moves;
     QSet<QString> m_placed; // new versions that are in their place in the phone, by the name on the computer
     QByteArray m_output;
     bool m_stopped = false;

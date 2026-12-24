@@ -1408,7 +1408,7 @@ private slots:
         QVERIFY(click("Porovnat"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
         QCOMPARE(m_services->phoneSync.groups().size(), 2);
-        QVERIFY(click("Do telefonu"));
+        QVERIFY(click("Jen v počítači"));
         picture("50-phone");
         QVERIFY(click("Synchronizovat"));
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 60000);
@@ -1450,7 +1450,7 @@ private slots:
         QVERIFY(change("Dvakrát.mp3") && change("dvakrát.mp3"));
         QVERIFY(click("Porovnat znovu"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
-        QCOMPARE(m_services->phoneSync.different(), 2);
+        QCOMPARE(m_services->phoneSync.undecided(), 2);
         QCOMPARE(m_services->phoneSync.files(), 1);
         QCOMPARE(m_services->phoneSync.groups().size(), 3);
         m_window->resize(420, 900);
@@ -1469,12 +1469,52 @@ private slots:
         picture("56-phone-replace");
         QVERIFY(m_services->phoneSync.state() == PhoneSync::Ready);
         QVERIFY(click("Přepsat a synchronizovat"));
-        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.different(), 0, 20000);
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.undecided(), 0, 20000);
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
         QCOMPARE(m_services->phoneSync.message(), QString("Hotovo, až na vynechané soubory."));
         for (const QString &path : std::as_const(edited)) {
             QCOMPARE(QFileInfo(phone.filePath("Music/Hudba/") + path).size(), QFileInfo(m_services->library.root() + '/' + path).size());
         }
+
+        // Songs in other folders and songs that only one side has. The computer is right, but one song
+        // may stay.
+        const QString there = phone.filePath("Music/Hudba/");
+        const QString here = m_services->library.root() + '/';
+        const auto put = [](const QString &path, const QByteArray &content) {
+            QFile file(path);
+            return QDir().mkpath(QFileInfo(path).path()) && file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+        };
+        for (const QString &name : {QString("První.mp3"), QString("Druhá s delším jménem, které se na úzké okno nevejde.mp3")}) {
+            QVERIFY(put(here + "Klidné/Večer/" + name, name.toUtf8()) && put(there + "Různé/" + name, name.toUtf8()));
+        }
+        QVERIFY(put(there + "Různé/Stará jedna.mp3", "1") && put(there + "Různé/Stará druhá.mp3", "22") && put(there + "Různé/Nechat.mp3", "333"));
+        QVERIFY(click("Porovnat znovu"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
+        QCOMPARE(m_services->phoneSync.undecided(), 2);
+        QCOMPARE(m_services->phoneSync.files(), 3);
+        QVERIFY(click("Podle počítače"));
+        QVERIFY(click("Smazat z telefonu"));
+        QVERIFY(click("Jen v telefonu"));
+        QTest::qWait(300);
+        QVERIFY(click("Různé/Nechat.mp3"));
+        QVERIFY(click("Každý je má jinde"));
+        picture("57-phone-arrangement");
+        m_window->resize(420, 900);
+        QTest::qWait(500);
+        picture("58-phone-arrangement-narrow");
+        m_window->resize(1180, 740);
+        QTest::qWait(500);
+        QVERIFY(click("Synchronizovat"));
+        QTest::qWait(300);
+        picture("59-phone-delete");
+        QVERIFY(QFile::exists(there + "Různé/Stará jedna.mp3"));
+        QVERIFY(click("Smazat a synchronizovat"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.undecided(), 0, 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
+        QCOMPARE(m_services->phoneSync.message(), QString("Hotovo, až na vynechané soubory."));
+        QVERIFY(QFile::exists(there + "Klidné/Večer/První.mp3") && !QFile::exists(there + "Různé/První.mp3"));
+        QVERIFY(QFile::exists(there + "Různé/Nechat.mp3") && !QFile::exists(there + "Různé/Stará jedna.mp3"));
+        QVERIFY(QFile::exists(here + "Různé/Nechat.mp3") && !QFile::exists(here + "Různé/Stará jedna.mp3"));
         QVERIFY(click("Skladby"));
         qunsetenv("PULS_PHONE");
     }

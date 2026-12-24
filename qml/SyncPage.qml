@@ -6,39 +6,45 @@ import Puls
 ScrollPage {
     id: root
 
-    property var decisions: ({}) // of the user, by the kind of files
-    readonly property bool deletesInPhone: decisions[PhoneSync.GoneHere] === 1
-    readonly property bool deletesInComputer: decisions[PhoneSync.GoneThere] === 1
-    readonly property int version: decisions[PhoneSync.Different] ?? PhoneSync.LeaveAlone
-    readonly property bool waiting: PhoneSync.state === PhoneSync.Ready && (PhoneSync.files > 0 || version !== PhoneSync.LeaveAlone)
+    property var decisions: ({}) // of the user, the way PhoneSync.start() takes them
+    readonly property var outcome: PhoneSync.state === PhoneSync.Ready ? PhoneSync.outcome(decisions) : null
     readonly property bool copying: PhoneSync.state === PhoneSync.Working
 
     function files(count: int): string {
         return App.plural(count, qsTr("soubor"), qsTr("soubory"), qsTr("souborů"));
     }
+    // For one song, or for a whole kind with all its songs.
+    function decide(kind: int, key: string, choice: int) {
+        const one = kind + ":";
+        const next = {};
+        for (const known in decisions) {
+            if (key || !known.startsWith(one))
+                next[known] = decisions[known];
+        }
+        next[key ? one + key : kind] = choice;
+        decisions = next;
+    }
     // Asks about everything that cannot be taken back.
     function start() {
-        const group = kind => PhoneSync.groups.find(each => each.kind === kind);
         const lines = [];
-        if (deletesInPhone)
-            lines.push(qsTr("Z telefonu zmizí %1. Vrátit to nepůjde.").arg(files(group(PhoneSync.GoneHere).files)));
-        if (deletesInComputer)
-            lines.push(qsTr("Z počítače do koše: %1.").arg(files(group(PhoneSync.GoneThere).files)));
-        const replaced = version === PhoneSync.TakeFromComputer ? group(PhoneSync.Different).files : version === PhoneSync.TakeNewer ? group(PhoneSync.Different).newerHere : 0;
-        if (replaced > 0)
-            lines.push(qsTr("V telefonu se přepíše verzí z počítače: %1. Vrátit to nepůjde.").arg(files(replaced)));
+        if (outcome.deletedInPhone > 0)
+            lines.push(qsTr("Z telefonu zmizí %1. Vrátit to nepůjde.").arg(files(outcome.deletedInPhone)));
+        if (outcome.deletedHere > 0)
+            lines.push(qsTr("Z počítače do koše: %1.").arg(files(outcome.deletedHere)));
+        if (outcome.replacedInPhone > 0)
+            lines.push(qsTr("V telefonu se přepíše verzí z počítače: %1. Vrátit to nepůjde.").arg(files(outcome.replacedInPhone)));
         if (lines.length === 0) {
             go();
             return;
         }
-        const deletes = deletesInPhone || deletesInComputer;
+        const deletes = outcome.deletedInPhone + outcome.deletedHere > 0;
         question.title = deletes ? qsTr("Opravdu smazat?") : qsTr("Opravdu přepsat?");
         question.action = deletes ? qsTr("Smazat a synchronizovat") : qsTr("Přepsat a synchronizovat");
         question.text = lines.join("\n");
         question.open();
     }
     function go() {
-        PhoneSync.start(deletesInPhone, deletesInComputer, version);
+        PhoneSync.start(decisions);
     }
 
     Connections {
@@ -104,8 +110,8 @@ ScrollPage {
                             case PhoneSync.Checking:
                                 return qsTr("Kontroluju výsledek…");
                             case PhoneSync.Ready:
-                                return PhoneSync.files + PhoneSync.different === 0 ? qsTr("Na obou stranách je stejných %1").arg(root.files(PhoneSync.alike))
-                                                                                   : qsTr("Liší se %1, %2").arg(root.files(PhoneSync.files + PhoneSync.different)).arg(App.size(PhoneSync.bytes));
+                                return PhoneSync.files + PhoneSync.undecided === 0 ? qsTr("Na obou stranách je stejných %1").arg(root.files(PhoneSync.alike))
+                                                                                   : qsTr("Liší se %1, %2").arg(root.files(PhoneSync.files + PhoneSync.undecided)).arg(App.size(PhoneSync.bytes));
                             }
                             if (!PhoneSync.phoneId)
                                 return PhoneSync.phones.length > 0 ? qsTr("Vyber níž, který telefon se má synchronizovat") : qsTr("Spáruj telefon v aplikaci KDE Connect");
@@ -179,7 +185,7 @@ ScrollPage {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 14
-                visible: root.waiting
+                visible: root.outcome?.files > 0
 
                 PillButton {
                     text: qsTr("Synchronizovat")
@@ -204,10 +210,8 @@ ScrollPage {
         SyncGroup {
             id: group
 
-            decision: root.decisions[group.kind] ?? 0
-            onDecided: decision => root.decisions = Object.assign({}, root.decisions, {
-                    [group.kind]: decision
-                })
+            decisions: root.decisions
+            onDecided: (key, choice) => root.decide(group.kind, key, choice)
         }
     }
     Section {

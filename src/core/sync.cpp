@@ -148,9 +148,9 @@ private:
 // A file that vanished from one place and appeared in another was moved. It has to be certain, so
 // a file that fits more than one place, or a place that fits more than one file, does not count.
 // `before` tells the size and the time that the vanished one had on the side where it was moved.
-QList<std::pair<QString, QString>> pairMoves(QStringList &vanished, QStringList &appeared, const Listing &files, const auto &before)
+QList<std::pair<QString, QString>> pairMoves(QStringList &vanished, QStringList &appeared, const Listing &files, qint64 tolerance, const auto &before)
 {
-    const Search search(files, appeared, 0);
+    const Search search(files, appeared, tolerance);
     QHash<QString, QStringList> sources; // by the new place
     for (const QString &from : std::as_const(vanished)) {
         const auto [size, mtime] = before(from);
@@ -174,8 +174,8 @@ QList<std::pair<QString, QString>> pairMoves(QStringList &vanished, QStringList 
 bool SyncPlan::wantsTheSameAs(const SyncPlan &other) const
 {
     return toPhone == other.toPhone && toComputer == other.toComputer && changedHere == other.changedHere && changedThere == other.changedThere
-        && movedHere == other.movedHere && movedThere == other.movedThere && goneHere == other.goneHere && goneThere == other.goneThere
-        && different == other.different;
+        && movedHere == other.movedHere && movedThere == other.movedThere && elsewhere == other.elsewhere && goneHere == other.goneHere
+        && goneThere == other.goneThere && different == other.different;
 }
 
 // --- listings -------------------------------------------------------------------------------
@@ -342,19 +342,21 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
     }
 
     // A song may have been moved on one side and changed on the other, or both on the same one.
-    const auto movedHere = pairMoves(vanishedHere, newHere, computer, [&](const QString &path) { return std::pair(lastTime(path).size, lastTime(path).mtime); });
+    const auto move = [&](const QString &mine, const QString &theirs) {
+        return SyncMove{.here = mine, .there = theirs, .hereAsThere = here.spelled(theirs), .size = computer[mine].size};
+    };
+    const auto movedHere = pairMoves(vanishedHere, newHere, computer, 0, [&](const QString &path) { return std::pair(lastTime(path).size, lastTime(path).mtime); });
     for (const auto &[from, to] : movedHere) {
-        plan.movedHere.append({.path = to, .to = to, .from = from, .size = computer[to].size});
+        plan.movedHere.append(move(to, from));
         const SyncedState last = lastTime(from);
         // The library may still know it by the old name.
-        compare(computer[to], phone[from], &last, std::max(edits.value(from), edits.value(to)), {.path = to, .to = to});
+        compare(computer[to], phone[from], &last, std::max(edits.value(from), edits.value(to)), {.path = to, .to = from});
     }
-    const auto movedThere = pairMoves(vanishedThere, newThere, phone, [&](const QString &path) { return std::pair(lastTime(path).size, lastTime(path).phoneMtime); });
+    const auto movedThere = pairMoves(vanishedThere, newThere, phone, 0, [&](const QString &path) { return std::pair(lastTime(path).size, lastTime(path).phoneMtime); });
     for (const auto &[from, to] : movedThere) {
-        const QString place = here.spelled(to);
-        plan.movedThere.append({.path = to, .to = place, .from = from, .size = phone[to].size});
+        plan.movedThere.append(move(from, to));
         const SyncedState last = lastTime(from);
-        compare(computer[from], phone[to], &last, edits.value(from), {.path = place, .to = to});
+        compare(computer[from], phone[to], &last, edits.value(from), {.path = from, .to = to});
     }
 
     // What has vanished from one side and is a new version on the other must not be lost with it.
@@ -379,7 +381,11 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
     }
 
     // When each side keeps a song in a folder of its own and nobody remembers why, copying would
-    // leave it twice on both of them.
+    // leave it twice on both of them. Somebody has to say which folder is the right one. A song that
+    // has more counterparts is left alone; whether the versions differ is a question for later.
+    for (const auto &[mine, theirs] : pairMoves(newHere, newThere, phone, kRounding, [&](const QString &path) { return std::pair(computer[path].size, computer[path].mtime); })) {
+        plan.elsewhere.append(move(mine, theirs));
+    }
     const Search inPhone(phone, newThere, kRounding);
     QSet<QString> elsewhere;
     for (const QString &path : std::as_const(newHere)) {
@@ -403,9 +409,11 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
     }
 
     const auto byPath = [](const auto &a, const auto &b) { return a.path < b.path; };
-    for (QList<SyncItem> *items : {&plan.toPhone, &plan.toComputer, &plan.changedHere, &plan.changedThere, &plan.movedHere, &plan.movedThere, &plan.goneHere,
-                                   &plan.goneThere, &plan.different}) {
+    for (QList<SyncItem> *items : {&plan.toPhone, &plan.toComputer, &plan.changedHere, &plan.changedThere, &plan.goneHere, &plan.goneThere, &plan.different}) {
         std::sort(items->begin(), items->end(), byPath);
+    }
+    for (QList<SyncMove> *moves : {&plan.movedHere, &plan.movedThere, &plan.elsewhere}) {
+        std::sort(moves->begin(), moves->end(), [](const SyncMove &a, const SyncMove &b) { return a.here < b.here; });
     }
     std::sort(plan.skipped.begin(), plan.skipped.end(), byPath);
     return plan;
@@ -443,20 +451,18 @@ std::optional<FileState> stateOf(const QString &file)
     return FileState{S_ISREG(info.st_mode) ? static_cast<qint64>(info.st_size) : FileState::kNoFile, timeOf(info), static_cast<quint64>(info.st_ino)};
 }
 
-void applyMoves(const SyncPlan &plan, BothSides &sides, Edits &edits)
+void applyMoves(const SyncMoves &moves, BothSides &sides, Edits &edits)
 {
-    const auto rename = [&edits](Listing &files, const SyncItem &move, const QString &here) {
-        files.insert(move.to, files.take(move.from));
-        if (const qint64 edited = edits.value(move.from)) {
-            edits[here] = std::max(edits.value(here), edited);
+    const auto rename = [&edits](Listing &files, const QHash<QString, QString> &moves) {
+        for (auto move = moves.cbegin(); move != moves.cend(); ++move) {
+            files.insert(move.value(), files.take(move.key()));
+            if (const qint64 edited = edits.value(move.key())) {
+                edits[move.value()] = std::max(edits.value(move.value()), edited);
+            }
         }
     };
-    for (const SyncItem &move : plan.movedHere) {
-        rename(sides.phone, move, move.path);
-    }
-    for (const SyncItem &move : plan.movedThere) {
-        rename(sides.computer, move, move.to);
-    }
+    rename(sides.phone, moves.inPhone);
+    rename(sides.computer, moves.here);
 }
 
 void remember(Database &database, const QString &place, const QHash<QString, SyncedState> &files)
@@ -506,17 +512,19 @@ void rememberCopies(Database &database, const QString &place, const QList<SyncCo
     transaction.commit();
 }
 
-void rememberMoves(Database &database, const QString &place, const QList<SyncItem> &moves, const BothSides &after)
+void rememberMoves(Database &database, const QString &place, const SyncMoves &moves, const BothSides &after)
 {
     const Side here(after.computer);
     const Side there(after.phone);
     Database::Transaction transaction(database);
-    for (const SyncItem &move : moves) {
-        const QString from = nameKey(move.from);
-        const QString to = nameKey(move.path);
-        if (here.names.contains(to) && there.names.contains(to) && !here.names.contains(from) && !there.names.contains(from)) {
-            // What has been learned about the new place since then is worth more.
-            database.run("UPDATE OR IGNORE synced SET name = ? WHERE place = ? AND name = ?", to, place, from);
+    for (const QHash<QString, QString> &side : {moves.here, moves.inPhone}) {
+        for (auto move = side.cbegin(); move != side.cend(); ++move) {
+            const QString from = nameKey(move.key());
+            const QString to = nameKey(move.value());
+            if (here.names.contains(to) && there.names.contains(to) && !here.names.contains(from) && !there.names.contains(from)) {
+                // What has been learned about the new place since then is worth more.
+                database.run("UPDATE OR IGNORE synced SET name = ? WHERE place = ? AND name = ?", to, place, from);
+            }
         }
     }
     transaction.commit();
@@ -534,6 +542,8 @@ QString moveFile(const QString &root, const QString &from, const QString &to)
     }
     if (const int error = Files::moveWithoutReplacing(root + u'/' + from, root + u'/' + to)) {
         return tr("%1 nejde přesunout: %2").arg(from, errorText(error));
+    }
+    for (qsizetype slash = from.lastIndexOf(u'/'); slash > 0 && QDir().rmdir(root + u'/' + from.first(slash)); slash = from.lastIndexOf(u'/', slash - 1)) {
     }
     return {};
 }
