@@ -8,11 +8,12 @@ Item {
 
     required property SongMenu menu
     readonly property bool opened: detail.active
+    readonly property SongsPage inside: detail.item as SongsPage
 
     function open(key: string) {
         detail.key = key;
         detail.active = true;
-        MixList.fill(key, (detail.item as SongsPage).songs);
+        MixList.fill(key, inside.songs);
     }
     function close() {
         detail.active = false;
