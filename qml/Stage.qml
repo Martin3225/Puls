@@ -55,6 +55,12 @@ Item {
 
     property bool wasMaximized: false
 
+    component CornerButton: IconButton {
+        color: "white"
+        fill: "white"
+        filled: true
+    }
+
     opacity: open ? 1 : 0
     visible: opacity > 0
     onOpenChanged: Visualizer.detailed = open && !video
@@ -251,18 +257,22 @@ Item {
                 }
             }
         }
+        CornerButton {
+            x: 16
+            y: 16
+            icon: "back"
+            tip: qsTr("Zpět (Esc)")
+            onClicked: root.close()
+        }
         Row {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 16
             spacing: 8
 
-            IconButton {
+            CornerButton {
                 icon: "wave"
                 tip: root.video ? qsTr("Vizualizace") : Settings.stageStyle === 0 ? qsTr("Přepnout na černou díru") : qsTr("Přepnout na obal")
-                color: "white"
-                fill: "white"
-                filled: true
                 onClicked: {
                     if (root.video)
                         root.video = false;
@@ -270,40 +280,23 @@ Item {
                         Settings.stageStyle = 1 - Settings.stageStyle;
                 }
             }
-            IconButton {
+            CornerButton {
                 icon: "video"
                 tip: root.video ? qsTr("Vypnout video (V)") : qsTr("Přehrát video (V)")
-                color: "white"
-                fill: "white"
-                filled: true
                 checked: root.video
                 enabled: root.video || !!root.song.youtubeId
                 onClicked: root.videoToggled()
             }
-            IconButton {
+            CornerButton {
                 icon: "image"
                 tip: root.videoFills ? qsTr("Zmenšit video") : qsTr("Video přes celé okno")
-                color: "white"
-                fill: "white"
-                filled: true
                 visible: root.video
                 onClicked: root.videoFills = !root.videoFills
             }
-            IconButton {
+            CornerButton {
                 icon: "fullscreen"
                 tip: qsTr("Celá obrazovka (F11)")
-                color: "white"
-                fill: "white"
-                filled: true
                 onClicked: root.toggleFullScreen()
-            }
-            IconButton {
-                icon: "close"
-                tip: qsTr("Zavřít (Esc)")
-                color: "white"
-                fill: "white"
-                filled: true
-                onClicked: root.close()
             }
         }
         Item {

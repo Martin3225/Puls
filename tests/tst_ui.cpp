@@ -595,7 +595,7 @@ private slots:
         QCOMPARE(typed(), QString("v f/x "));
         QVERIFY(m_services->player.isPlaying());
         QVERIFY(m_services->player.position() - before < 2.0);
-        QVERIFY(!find("Zavřít (Esc)"));
+        QVERIFY(!find("Zpět (Esc)"));
         QTest::keyClick(m_window, Qt::Key_Escape);
         QVERIFY(click("Zobrazení a řazení"));
         QTest::qWait(200);
@@ -717,7 +717,7 @@ private slots:
         QQuickItem *film = films().constFirst();
         QTRY_VERIFY2_WITH_TIMEOUT(film->property("ready").toBool(), qPrintable(film->property("error").toString()), 15000);
         QTest::qWait(500);
-        QVERIFY(!find("Zavřít (Esc)")); // no other view
+        QVERIFY(!find("Zpět (Esc)")); // no other view
         QVERIFY(find("Vypnout video (V)"));
         const double left = film->mapToScene({0, 0}).x();
         QVERIFY(left > m_window->width() / 2.0);
@@ -725,7 +725,7 @@ private slots:
         picture("60-video-in-place");
         const QPoint middle = centre(film);
         QTest::mouseClick(m_window, Qt::LeftButton, {}, middle);
-        QTRY_VERIFY(find("Zavřít (Esc)"));
+        QTRY_VERIFY(find("Zpět (Esc)"));
         QTest::qWait(500);
         QCOMPARE(films(), QList{film}); // still the same, nothing has been loaded again
         QVERIFY(film->property("ready").toBool());
@@ -911,7 +911,26 @@ private slots:
         QTest::keyClick(m_window, Qt::Key_Space);
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->visualizer.isActive(), 3000); // nothing moves while paused
         QTest::keyClick(m_window, Qt::Key_Space);
-        QTest::keyClick(m_window, Qt::Key_Escape);
+        // Back by the arrow, also from the whole screen.
+        for (const bool whole : {false, true}) {
+            if (whole) {
+                QTest::keyClick(m_window, Qt::Key_F);
+                QTest::keyClick(m_window, Qt::Key_F11);
+                QTRY_COMPARE(m_window->visibility(), QWindow::FullScreen);
+                QTest::qWait(500);
+            }
+            QTest::mouseMove(m_window, {300, 300});
+            QTest::qWait(400);
+            if (!whole) {
+                picture("15-stage-back");
+            }
+            const QQuickItem *arrow = find("Zpět (Esc)");
+            QVERIFY(arrow);
+            QVERIFY(centre(arrow).x() < 60 && centre(arrow).y() < 60);
+            QVERIFY(click("Zpět (Esc)"));
+            QTRY_VERIFY(!find("Zpět (Esc)"));
+            QTRY_VERIFY(m_window->visibility() != QWindow::FullScreen);
+        }
         QTest::qWait(400);
     }
 
@@ -962,9 +981,9 @@ private slots:
             qInfo("%s: at most %.0f ms apart", when, worst * 1000);
             QVERIFY(worst < 0.1);
         };
-        QVERIFY(!find("Zavřít (Esc)")); // in place of the cover
+        QVERIFY(!find("Zpět (Esc)")); // in place of the cover
         QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(video));
-        QTRY_VERIFY(find("Zavřít (Esc)"));
+        QTRY_VERIFY(find("Zpět (Esc)"));
         watch("at the start");
         picture("15-video");
         m_services->player.seek(80.0);
