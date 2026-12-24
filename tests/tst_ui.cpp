@@ -1,0 +1,913 @@
+// Drives the real window with a mouse and a keyboard. Needs a compositor with OpenGL; see
+// scripts/ui-test.sh, which provides one that nobody sees.
+#include "core/tagio.h"
+#include "launch.h"
+#include "mpris.h"
+#include "services.h"
+#include "tagform.h"
+
+#include <QClipboard>
+#include <QDBusConnection>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMutex>
+#include <QOpenGLContext>
+#include <QProcess>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QRandomGenerator>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QWheelEvent>
+
+#include <array>
+#include <functional>
+#include <random>
+#include <vector>
+
+using namespace Puls;
+
+class UiTest : public QObject
+{
+    Q_OBJECT
+
+private:
+    std::unique_ptr<Services> m_services;
+    std::unique_ptr<QQmlApplicationEngine> m_engine;
+    QQuickWindow *m_window = nullptr;
+    QStringList m_warnings;
+    static UiTest *s_self;
+
+    static void collect(QtMsgType type, const QMessageLogContext &, const QString &message)
+    {
+        fprintf(stderr, "%s\n", qPrintable(message));
+        const bool expected = message.contains("QQuickImage: Cannot open"); // a video that is gone has no preview
+        if (!expected && type != QtDebugMsg && type != QtInfoMsg && (message.contains(".qml") || message.contains("QML") || message.contains("hader"))) {
+            s_self->m_warnings.append(message);
+        }
+    }
+
+    // The topmost visible item with that text. Buttons go first: their tool tips say the same.
+    QQuickItem *find(const QString &name)
+    {
+        QQuickItem *button = find(name, {"tip"}, m_window->contentItem());
+        return button ? button : find(name, {"text", "title", "name", "placeholderText"}, m_window->contentItem());
+    }
+    QQuickItem *find(const QString &name, const QByteArrayList &properties, QQuickItem *from)
+    {
+        if (!from->isVisible() || from->opacity() == 0.0) {
+            return nullptr;
+        }
+        for (const QByteArray &property : properties) {
+            if (from->property(property).toString() == name && from->width() > 0) {
+                return from;
+            }
+        }
+        const auto children = from->childItems();
+        for (auto child = children.crbegin(); child != children.crend(); ++child) {
+            if (QQuickItem *found = find(name, properties, *child)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+    QPoint centre(QQuickItem *item) { return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint(); }
+    bool click(const QString &name, Qt::MouseButton button = Qt::LeftButton)
+    {
+        QQuickItem *item = nullptr;
+        if (!QTest::qWaitFor([&] { return (item = find(name)) != nullptr; }, 3000)) {
+            qWarning("nothing called \"%s\"", qPrintable(name));
+            return false;
+        }
+        const QPoint place = centre(item);
+        QTest::mouseMove(m_window, place);
+        QTest::qWait(30);
+        QTest::mouseClick(m_window, button, {}, place);
+        QTest::qWait(60);
+        return true;
+    }
+    void play()
+    {
+        if (m_services->player.trackId() == 0) {
+            m_services->player.playTracks({m_services->library.tracks().front().id}, 0);
+        } else if (!m_services->player.isPlaying()) {
+            m_services->player.toggle();
+        }
+        QTRY_VERIFY(m_services->player.isPlaying());
+        QTest::qWait(100);
+    }
+    // Everything under an item that has a certain property.
+    static QList<QQuickItem *> having(const char *property, QQuickItem *from)
+    {
+        QList<QQuickItem *> found;
+        if (from->property(property).isValid()) {
+            found.append(from);
+        }
+        for (QQuickItem *child : from->childItems()) {
+            found += having(property, child);
+        }
+        return found;
+    }
+    // Which of the pictures on the screen does not belong to the song that plays; empty when all do.
+    QString wrongPicture() const
+    {
+        const Artwork &artwork = m_services->artwork;
+        const QList<QQuickItem *> covers = having("shownHeight", m_window->contentItem());
+        const QList<QQuickItem *> backdrops = having("shownBackdrop", m_window->contentItem());
+        if (covers.isEmpty() || backdrops.isEmpty()) {
+            return "nothing found";
+        }
+        for (const QQuickItem *view : covers) {
+            const auto *slot = view->property("shown").value<QQuickItem *>();
+            if (slot->property("cover").toString() != artwork.cover()) {
+                return "cover " + slot->property("cover").toString() + " instead of " + artwork.cover();
+            }
+        }
+        for (const QQuickItem *backdrop : backdrops) {
+            if (backdrop->property("shownBackdrop").toString() != artwork.backdrop()) {
+                return "backdrop " + backdrop->property("shownBackdrop").toString() + " instead of " + artwork.backdrop();
+            }
+        }
+        return {};
+    }
+    // What stands in the text box that has the keyboard.
+    QString typed() const
+    {
+        const QQuickItem *box = m_window->activeFocusItem();
+        return box ? box->property("text").toString() : QString();
+    }
+    void picture(const QString &name)
+    {
+        const QString folder = qEnvironmentVariable("PULS_PICTURES");
+        if (!folder.isEmpty()) {
+            QTest::qWait(700);
+        }
+        const QImage image = m_window->grabWindow().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!folder.isEmpty()) {
+            QVERIFY(image.save(folder + u'/' + name + ".png"));
+        }
+        // The window has no frame of its own, so whatever fills it must leave the round corners free.
+        const int right = image.width() - 1;
+        const int bottom = image.height() - 1;
+        for (const QPoint corner : {QPoint(0, 0), QPoint(right, 0), QPoint(0, bottom), QPoint(right, bottom)}) {
+            QVERIFY2(qAlpha(image.pixel(corner)) == 0, qPrintable(QString("%1: %2, %3").arg(name).arg(corner.x()).arg(corner.y())));
+        }
+    }
+
+    // Draws for a while and prints how long the work on one picture took.
+    void measure(const char *what, int duration, const std::function<void()> &action)
+    {
+        QMutex mutex;
+        std::vector<double> synced, drawn, graphics;
+        QElapsedTimer clock;
+        clock.start();
+        qint64 started = 0;
+        // Both extensions have the same functions under different names.
+        using Generate = void (*)(int, unsigned *);
+        using Begin = void (*)(unsigned, unsigned);
+        using End = void (*)(unsigned);
+        using Result = void (*)(unsigned, unsigned, quint64 *);
+        constexpr unsigned kElapsed = 0x88BF;
+        constexpr unsigned kResult = 0x8866;
+        Begin begin = nullptr;
+        End end = nullptr;
+        Result result = nullptr;
+        std::array<unsigned, 8> queries{};
+        std::size_t frame = 0;
+        bool measuring = false;
+        QObject context;
+        const auto direct = Qt::DirectConnection; // everything below runs on the drawing thread
+        connect(m_window, &QQuickWindow::beforeSynchronizing, &context, [&] { started = clock.nsecsElapsed(); }, direct);
+        connect(m_window, &QQuickWindow::afterSynchronizing, &context, [&] {
+            const QMutexLocker lock(&mutex);
+            synced.push_back(static_cast<double>(clock.nsecsElapsed() - started) / 1e6);
+        }, direct);
+        connect(m_window, &QQuickWindow::beforeRendering, &context, [&] { started = clock.nsecsElapsed(); }, direct);
+        connect(m_window, &QQuickWindow::afterRendering, &context, [&] {
+            const QMutexLocker lock(&mutex);
+            drawn.push_back(static_cast<double>(clock.nsecsElapsed() - started) / 1e6);
+        }, direct);
+        // The commands reach the graphics card only at the very end of a frame.
+        connect(m_window, &QQuickWindow::beforeFrameBegin, &context, [&] {
+            QOpenGLContext *gl = QOpenGLContext::currentContext();
+            if (gl && !begin) {
+                const auto find = [gl](const char *name) {
+                    const auto function = gl->getProcAddress(name);
+                    return function ? function : gl->getProcAddress(QByteArray(name) + "EXT");
+                };
+                begin = reinterpret_cast<Begin>(find("glBeginQuery"));
+                end = reinterpret_cast<End>(find("glEndQuery"));
+                result = reinterpret_cast<Result>(find("glGetQueryObjectui64v"));
+                if (const auto generate = reinterpret_cast<Generate>(find("glGenQueries"))) {
+                    generate(static_cast<int>(queries.size()), queries.data());
+                }
+            }
+            if (begin && end && result) {
+                const unsigned query = queries[frame % queries.size()];
+                if (frame >= queries.size()) {
+                    quint64 time = 0; // of the picture eight frames ago, certainly finished
+                    result(query, kResult, &time);
+                    const QMutexLocker lock(&mutex);
+                    graphics.push_back(static_cast<double>(time) / 1e6);
+                }
+                begin(kElapsed, query);
+                measuring = true;
+            }
+        }, direct);
+        connect(m_window, &QQuickWindow::afterFrameEnd, &context, [&] {
+            if (std::exchange(measuring, false)) {
+                end(kElapsed);
+                ++frame;
+            }
+        }, direct);
+        QElapsedTimer whole;
+        whole.start();
+        while (whole.elapsed() < duration) {
+            action();
+            QTest::qWait(60);
+        }
+        disconnect(m_window, nullptr, &context, nullptr);
+        QTest::qWait(100);
+        const QMutexLocker lock(&mutex);
+        const auto summary = [](std::vector<double> values) -> QString {
+            if (values.empty()) {
+                return "–";
+            }
+            std::sort(values.begin(), values.end());
+            return QStringLiteral("%1 / %2 / %3").arg(values[values.size() / 2], 0, 'f', 2).arg(values[values.size() * 95 / 100], 0, 'f', 2).arg(values.back(), 0, 'f', 2);
+        };
+        fprintf(stderr, "BENCH %s: %zu obrázků za %d ms; medián / 95 %% / nejhorší v ms: příprava %s, kreslení %s, grafika %s\n", what, drawn.size(), duration,
+                qPrintable(summary(synced)), qPrintable(summary(drawn)), qPrintable(summary(graphics)));
+    }
+
+    QStringList m_announced;
+    QStringList m_drifts; // of the video, in milliseconds
+
+    // What another program sees when it asks.
+    static QByteArray busctl(const QStringList &arguments)
+    {
+        QProcess process;
+        process.start("busctl", QStringList{"--user", "--json=short"} + arguments);
+        const bool finished = QTest::qWaitFor([&process] { return process.state() == QProcess::NotRunning; }, 5000);
+        return finished && process.exitCode() == 0 ? process.readAllStandardOutput() : "failed: " + process.readAllStandardError();
+    }
+
+public slots:
+    void propertiesChanged(const QString &, const QVariantMap &values, const QStringList &) { m_announced += values.keys(); }
+    void noteDrift() { m_drifts.append(QString::number(std::lround(sender()->property("drift").toDouble() * 1000))); }
+
+private slots:
+    void initTestCase()
+    {
+        s_self = this;
+        qInstallMessageHandler(collect);
+        QVERIFY2(!qEnvironmentVariableIsEmpty("PULS_HOME") && qEnvironmentVariable("PULS_AUDIO_OUTPUT") == "null",
+                 "this test must not touch the real profile or the speakers");
+        m_services = std::make_unique<Services>();
+        m_services->settings.setMusicFolder(qEnvironmentVariable("PULS_TEST_MUSIC"));
+        m_engine = std::make_unique<QQmlApplicationEngine>();
+        QVERIFY(openWindow(*m_engine));
+        m_window = m_services->app.window();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window));
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->library.count() > 0 && !m_services->library.isScanning(), 20000);
+        QTest::qWait(500);
+        QVERIFY(m_services->app.isVisible());
+    }
+    void init() { m_warnings.clear(); }
+    void cleanup()
+    {
+        QCOMPARE(m_warnings, QStringList());
+    }
+    void cleanupTestCase()
+    {
+        m_engine.reset();
+        m_services.reset();
+        qInstallMessageHandler(nullptr);
+    }
+
+    void playsWhatIsClicked()
+    {
+        picture("01-start");
+        const Track *newest = nullptr;
+        for (const Track &track : m_services->library.tracks()) {
+            if (!track.missing && (!newest || track.mtime > newest->mtime)) {
+                newest = &track;
+            }
+        }
+        // Nothing has been chosen yet: everything plays from the top of the list.
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTRY_COMPARE(m_services->player.trackId(), newest->id);
+        QVERIFY(m_services->player.isPlaying());
+        const QString top = newest->shownTitle();
+        const Track *other = m_services->library.track(m_services->queue.trackAt(1));
+        QVERIFY(click(other->shownTitle()));
+        QTRY_COMPARE(m_services->player.trackId(), other->id);
+        QVERIFY(click(top));
+        QTRY_COMPARE(m_services->player.trackId(), newest->id);
+        QVERIFY(m_services->player.isPlaying());
+        QTRY_VERIFY(m_services->player.position() > 0.3);
+        QCOMPARE(m_services->queue.size(), m_services->library.count());
+        picture("02-playing");
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTRY_VERIFY(!m_services->player.isPlaying());
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTRY_VERIFY(m_services->player.isPlaying());
+        const qint64 next = m_services->queue.trackAt(1);
+        QTest::keyClick(m_window, Qt::Key_Right, Qt::ControlModifier);
+        QTRY_COMPARE(m_services->player.trackId(), next);
+    }
+
+    void picturesFollowTheSong()
+    {
+        // Skipping fast leaves pictures unfinished or already in the memory. The last song must win.
+        QRandomGenerator random(7);
+        for (int round = 0; round < 40; ++round) {
+            QStringList steps;
+            for (int skips = 1 + random.bounded(4); skips > 0; --skips) {
+                const int row = random.bounded(4);
+                const int pause = random.bounded(4) * 20;
+                steps.append(QString("%1 (%2 ms)").arg(row).arg(pause));
+                m_services->player.playRow(row);
+                QTest::qWait(pause);
+            }
+            QVERIFY2(QTest::qWaitFor([this] { return wrongPicture().isEmpty(); }, 1500),
+                     qPrintable(QString("round %1, %2: %3").arg(round).arg(steps.join(", "), wrongPicture())));
+        }
+    }
+
+    void draggingAcrossASongChange()
+    {
+        play();
+        QQuickItem *bar = nullptr;
+        for (QQuickItem *item : having("subject", m_window->contentItem())) {
+            if (item->isVisible() && item->property("subject").toLongLong() != 0) {
+                bar = item;
+            }
+        }
+        QVERIFY(bar);
+        const auto at = [bar](double part) { return bar->mapToScene({bar->width() * part, bar->height() / 2}).toPoint(); };
+        const double duration = m_services->player.duration();
+        QTest::mousePress(m_window, Qt::LeftButton, {}, at(0.2));
+        QTest::mouseMove(m_window, at(0.5));
+        QTest::mouseRelease(m_window, Qt::LeftButton, {}, at(0.5));
+        QTRY_VERIFY(std::abs(m_services->player.position() - duration * 0.5) < 2.0);
+        // Another song begins while the knob is being held: it must start from its beginning.
+        QTest::mousePress(m_window, Qt::LeftButton, {}, at(0.8));
+        QTest::mouseMove(m_window, at(0.9));
+        QVERIFY(bar->property("dragging").toBool());
+        m_services->player.next();
+        QTest::qWait(100);
+        QVERIFY(!bar->property("dragging").toBool());
+        QTest::mouseMove(m_window, at(0.85));
+        QTest::mouseRelease(m_window, Qt::LeftButton, {}, at(0.85));
+        QTest::qWait(300);
+        QVERIFY(m_services->player.position() < 2.0);
+    }
+
+    void searchAndList()
+    {
+        const Track *track = m_services->library.track(m_services->player.trackId());
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        for (const QChar letter : foldText(track->shownTitle()).left(6)) {
+            QTest::keyClick(m_window, letter.toLatin1());
+        }
+        QTest::qWait(100);
+        QVERIFY(m_services->player.isPlaying()); // a space in the search field is just a space
+        picture("03-search");
+        QTest::keyClick(m_window, Qt::Key_A, Qt::ControlModifier);
+        for (const char letter : QByteArray("v f/ ")) {
+            QTest::keyClick(m_window, letter);
+        }
+        const double before = m_services->player.position();
+        QTest::keyClick(m_window, Qt::Key_Left);
+        QTest::keyClick(m_window, 'x');
+        QTest::qWait(300);
+        QCOMPARE(typed(), QString("v f/x "));
+        QVERIFY(m_services->player.isPlaying());
+        QVERIFY(m_services->player.position() - before < 2.0);
+        QVERIFY(!find("Zavřít (Esc)"));
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QVERIFY(click("Zobrazit seznam"));
+        picture("04-list");
+        QVERIFY(click("Zobrazit obaly"));
+    }
+
+    // The disk with the music is away. The page says so until it is back.
+    void missingMusic()
+    {
+        Library &library = m_services->library;
+        const QString music = library.root();
+        library.setRoot("/nowhere");
+        QTRY_VERIFY(!library.isAvailable() && !library.isScanning());
+        QVERIFY(find("Složka s hudbou teď není dostupná."));
+        picture("17-no-music");
+        library.setRoot(music);
+        QTRY_VERIFY(library.isAvailable() && !library.isScanning());
+        QVERIFY(!find("Složka s hudbou teď není dostupná."));
+    }
+
+    void pages()
+    {
+        for (const auto &[name, file] : {std::pair("Složky", "05-folders"), std::pair("Interpreti", "06-artists"),
+                                         std::pair("Fronta", "07-queue"), std::pair("Nastavení", "08-settings")}) {
+            QVERIFY(click(QString::fromUtf8(name)));
+            QTest::qWait(300);
+            picture(file);
+        }
+        QQuickItem *scroll = find("Klávesové zkratky");
+        QVERIFY(scroll);
+        while (scroll && !scroll->property("contentY").isValid()) {
+            scroll = scroll->parentItem();
+        }
+        QVERIFY(scroll);
+        scroll->setProperty("contentY", scroll->property("contentHeight").toDouble() - scroll->height());
+        QTest::qWait(300);
+        picture("08-settings-end");
+        scroll->setProperty("contentY", 0);
+    }
+
+    void editor()
+    {
+        const Track before = *m_services->library.track(m_services->player.trackId());
+        QTest::keyClick(m_window, Qt::Key_E, Qt::ControlModifier);
+        QTest::qWait(400);
+        picture("09-editor");
+        QTest::keyClick(m_window, Qt::Key_A, Qt::ControlModifier);
+        for (const char letter : QByteArray("Changed title")) {
+            QTest::keyClick(m_window, letter);
+        }
+        // Pasting a link here belongs to the text, it does not download anything.
+        QGuiApplication::clipboard()->setText("https://youtu.be/AAAAAAAAAAA");
+        QTest::keyClick(m_window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(typed(), QString("Changed titlehttps://youtu.be/AAAAAAAAAAA"));
+        QCOMPARE(m_services->downloads.pending(), 0);
+        QTest::keyClick(m_window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(typed(), QString("Changed title"));
+        QVERIFY(click("Uložit"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->library.track(before.id)->title, QString("Changed title"), 5000);
+        QCOMPARE(m_services->library.track(before.id)->mtime, before.mtime);
+        QTest::qWait(400);
+    }
+
+    // The preview belongs to the video, whichever field of the file its link is in.
+    void previewWithoutComment()
+    {
+        const std::vector<Track> &tracks = m_services->library.tracks();
+        const auto song = std::find_if(tracks.begin(), tracks.end(), [](const Track &track) { return !track.missing && !track.youtubeId.isEmpty(); });
+        QVERIFY(song != tracks.end());
+        QTemporaryDir previews;
+        QVERIFY(QDir().mkpath(previews.filePath(song->youtubeId)));
+        QImage red(480, 360, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QVERIFY(red.save(previews.filePath(song->youtubeId + "/hqdefault.jpg")));
+        qputenv("PULS_PREVIEWS", ("file://" + previews.path()).toUtf8());
+        TagForm form;
+        form.setTrack(static_cast<double>(song->id));
+        form.removeCover();
+        QCOMPARE(form.cover(), QString());
+        form.fetchCover("no link here");
+        QTRY_VERIFY(form.cover().startsWith("data:image/jpeg"));
+        qunsetenv("PULS_PREVIEWS");
+    }
+
+    void menuAndLink()
+    {
+        QVERIFY(click("Další možnosti"));
+        QTest::qWait(300);
+        picture("10-menu");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(300);
+    }
+
+    void stage()
+    {
+        play();
+        m_services->player.seek(m_services->player.duration() * 0.4);
+        QTRY_VERIFY(m_services->visualizer.isActive());
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->visualizer.bass() > 0.05, 5000);
+        QTest::keyClick(m_window, Qt::Key_F);
+        QTest::qWait(1500);
+        picture("13-aura");
+        m_services->settings.setStageStyle(1);
+        QTest::qWait(1500);
+        picture("14-hole");
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->visualizer.isActive(), 3000); // nothing moves while paused
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(400);
+    }
+
+    void realVideo()
+    {
+        if (qEnvironmentVariableIsEmpty("PULS_TEST_NETWORK")) {
+            QSKIP("asks YouTube, so only on request (PULS_TEST_NETWORK=1)");
+        }
+        const Track *song = nullptr;
+        for (const Track &track : m_services->library.tracks()) {
+            if (!track.youtubeId.isEmpty() && !track.missing && track.duration > 120'000) {
+                song = &track;
+                break;
+            }
+        }
+        QVERIFY(song);
+        qInfo("playing %s", qPrintable(song->path));
+        m_services->player.playTracks({song->id}, 0);
+        QTRY_VERIFY(m_services->player.isPlaying());
+        QTest::keyClick(m_window, Qt::Key_V);
+        QQuickItem *video = nullptr;
+        const auto search = [&](auto &&self, QQuickItem *from) -> void {
+            if (from->inherits("Puls::VideoItem")) {
+                video = from;
+            }
+            for (QQuickItem *child : from->childItems()) {
+                self(self, child);
+            }
+        };
+        QTRY_VERIFY_WITH_TIMEOUT((search(search, m_window->contentItem()), video), 5000);
+        QElapsedTimer timer;
+        timer.start();
+        QTRY_VERIFY_WITH_TIMEOUT(video->property("ready").toBool() || !video->property("error").toString().isEmpty(), 40000);
+        QCOMPARE(video->property("error").toString(), QString());
+        QVariant decoder;
+        QMetaObject::invokeMethod(video, "getProperty", Q_RETURN_ARG(QVariant, decoder), Q_ARG(QString, "hwdec-current"));
+        qInfo("the picture came after %lld ms, decoded by %s", timer.elapsed(), qPrintable(decoder.toString()));
+        connect(video, SIGNAL(driftChanged()), this, SLOT(noteDrift()));
+        const auto watch = [&](const char *when) {
+            m_drifts.clear();
+            QTest::qWait(6000);
+            qInfo("%s: %s", when, qPrintable(m_drifts.join(' ')));
+            double worst = 0.0;
+            for (int i = 0; i < 12; ++i) {
+                QTest::qWait(250);
+                worst = std::max(worst, std::abs(video->property("drift").toDouble()));
+            }
+            qInfo("%s: at most %.0f ms apart", when, worst * 1000);
+            QVERIFY(worst < 0.1);
+        };
+        watch("at the start");
+        picture("15-video");
+        m_services->player.seek(80.0);
+        watch("after a jump");
+        picture("16-video-jump");
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTest::qWait(1000);
+        const double paused = video->property("drift").toDouble();
+        QTest::qWait(1500);
+        QVERIFY(std::abs(video->property("drift").toDouble() - paused) < 0.02);
+        QTest::keyClick(m_window, Qt::Key_Space);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(500);
+    }
+
+    void mixes()
+    {
+        play();
+        QVERIFY(click("Mixy"));
+        QTest::qWait(600);
+        picture("20-mixes");
+        QVERIFY(click("Čistá náhoda"));
+        QTest::qWait(300);
+        picture("21-mix");
+        QVERIFY(click("Přehrát"));
+        QTRY_COMPARE(m_services->queue.size(), m_services->library.count());
+        QVERIFY(click("Zpět"));
+        const QString key = m_services->mixes.save({}, "Večer", {{"order", 0}, {"energyTo", 0.36}});
+        QTest::qWait(300);
+        QCOMPARE(m_services->mixes.nameOf(key), QString("Večer"));
+        m_services->mixes.remove(key);
+        QCOMPARE(m_services->mixes.nameOf(key), QString());
+        m_services->mixes.playSimilar(static_cast<double>(m_services->player.trackId()));
+        QVERIFY(m_services->queue.size() > 1 && m_services->player.isPlaying());
+        QVERIFY(click("Skladby"));
+    }
+
+    void statistics()
+    {
+        // A year of made-up listening: mostly evenings, a few songs much more often than others.
+        std::mt19937 random(7);
+        QList<qint64> songs;
+        for (const Track &track : m_services->library.tracks()) {
+            songs.append(track.id);
+        }
+        for (int i = 0; i < 1100; ++i) {
+            const int song = std::min(static_cast<int>(songs.size()) - 1, static_cast<int>(std::exponential_distribution<double>(0.13)(random)));
+            const int hour = std::clamp(static_cast<int>(std::normal_distribution<double>(19.0, 3.4)(random)), 0, 23);
+            const QDate day = QDate::currentDate().addDays(-static_cast<int>(random() % 355));
+            m_services->library.addPlay(songs[song], QDateTime(day, QTime(hour, static_cast<int>(random() % 60))).toMSecsSinceEpoch(),
+                                        m_services->library.track(songs[song])->duration, true);
+        }
+        play();
+        QVERIFY(click("Statistiky"));
+        QTest::qWait(300);
+        picture("22-month");
+        QVERIFY(click("Rok"));
+        QTest::qWait(300);
+        picture("23-year");
+        QTest::mouseMove(m_window, QPoint(300, 560));
+        QTest::qWait(200);
+        picture("24-chart");
+    }
+
+    void recap()
+    {
+        play();
+        QVERIFY(click("Přehrát"));
+        for (int card = 0; card < 8; ++card) {
+            QTest::qWait(1500);
+            picture(QStringLiteral("3%1-recap").arg(card));
+            QTest::keyClick(m_window, Qt::Key_Right);
+        }
+        QVERIFY(click("Uložit obrázek"));
+        const QString poster = qEnvironmentVariable("PULS_HOME") + "/pictures/Puls " + QString::number(QDate::currentDate().year()) + ".png";
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(poster), 5000);
+        QCOMPARE(QImage(poster).size(), QSize(1080, 1350));
+        if (!qEnvironmentVariableIsEmpty("PULS_PICTURES")) {
+            QFile::remove(qEnvironmentVariable("PULS_PICTURES") + "/39-poster.png");
+            QFile::copy(poster, qEnvironmentVariable("PULS_PICTURES") + "/39-poster.png");
+        }
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(500);
+        QVERIFY(click("Skladby"));
+    }
+
+    void downloads()
+    {
+        QTemporaryDir offer;
+        qputenv("PULS_YTDLP", QFINDTESTDATA("fake-yt-dlp").toUtf8());
+        qputenv("FAKE_VIDEOS", offer.path().toUtf8());
+        qputenv("PULS_PREVIEWS", ("file://" + offer.path()).toUtf8());
+        const auto write = [&offer](const QString &id, const QJsonObject &info) {
+            QFile file(offer.filePath(id + ".json"));
+            return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(info).toJson()) > 0;
+        };
+        const auto video = [&](const QString &id, const QString &title, const QString &channel, double wait) -> QJsonObject {
+            QImage picture(480, 360, QImage::Format_RGB32);
+            picture.fill(QColor::fromHsv(static_cast<int>(qHash(id) % 360), 140, 170));
+            const QJsonObject info{{"_type", "video"}, {"id", id}, {"title", title}, {"channel", channel}, {"duration", 200}, {"wait", wait},
+                                   {"url", youtubeLink(id)}, {"webpage_url", youtubeLink(id)}, {"upload_date", "20260101"}};
+            const bool ok = QDir().mkpath(offer.filePath(id)) && picture.save(offer.filePath(id + "/hqdefault.jpg")) && write(id, info);
+            return ok ? info : QJsonObject();
+        };
+        for (const Track &track : m_services->library.tracks()) {
+            if (track.path.endsWith(".m4a")) {
+                QVERIFY(QFile::copy(m_services->library.absolutePath(track), offer.filePath("song.m4a")));
+                break;
+            }
+        }
+        QJsonArray entries{video("uitest00001", "First of the list", "Somebody", 0), video("uitest00002", "Second one, which takes a while", "Somebody", 20),
+                           video("uitest00003", "Third", "Somebody Else", 0)};
+        QVERIFY(!entries.contains(QJsonObject()));
+        QVERIFY(write("PLuitest", {{"_type", "playlist"}, {"title", "Testovací playlist"}, {"channel", "Somebody"}, {"entries", entries}}));
+        video("uitest00009", "A single song", "Channel", 0);
+
+        QGuiApplication::clipboard()->setText("https://youtu.be/uitest00009");
+        QTest::keyClick(m_window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(m_services->downloads.count(), 1);
+        m_services->downloads.add("https://youtu.be/uitestgone1 https://www.youtube.com/playlist?list=PLuitest " + m_services->library.tracks().front().link);
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->downloads.pending() == 1, 10000);
+        QTest::qWait(300);
+        picture("40-downloads");
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->library.findByYoutubeId("uitest00009"), 5000);
+        m_services->downloads.cancel(m_services->downloads.data(m_services->downloads.index(1), Downloads::NumberRole).toInt());
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->downloads.pending(), 0, 10000);
+        m_services->downloads.clearFinished();
+        QCOMPARE(m_services->downloads.count(), 0);
+        QTest::qWait(200);
+        picture("41-downloads-empty");
+        QVERIFY(click("Skladby"));
+        qunsetenv("PULS_YTDLP");
+        qunsetenv("PULS_PREVIEWS");
+    }
+
+    void phone()
+    {
+        QTemporaryDir phone;
+        QVERIFY(QDir().mkpath(phone.filePath("Music/Hudba/Z telefonu")));
+        for (const Track &track : m_services->library.tracks()) {
+            if (track.path.endsWith(".m4a")) {
+                QVERIFY(QFile::copy(m_services->library.absolutePath(track), phone.filePath("Music/Hudba/Z telefonu/Nová písnička.m4a")));
+                break;
+            }
+        }
+        qputenv("PULS_PHONE", phone.path().toUtf8());
+        QVERIFY(click("Telefon"));
+        QTRY_VERIFY(m_services->phoneSync.isReachable());
+        QVERIFY(click("Porovnat"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
+        QCOMPARE(m_services->phoneSync.groups().size(), 2);
+        QVERIFY(click("Do telefonu"));
+        picture("50-phone");
+        QVERIFY(click("Synchronizovat"));
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 60000);
+        QVERIFY2(!m_services->phoneSync.hasFailed(), qPrintable(m_services->phoneSync.message()));
+        QCOMPARE(m_services->phoneSync.files(), 0);
+        QTRY_VERIFY(m_services->library.findByPath("Z telefonu/Nová písnička.m4a"));
+
+        QVERIFY(QFile::remove(m_services->library.root() + "/Z telefonu/Nová písnička.m4a"));
+        QVERIFY(click("Porovnat znovu"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
+        QVERIFY(click("Smazat i z telefonu"));
+        picture("51-phone-gone");
+        QVERIFY(click("Synchronizovat"));
+        QTest::qWait(300);
+        picture("52-phone-question");
+        QVERIFY(QFile::exists(phone.filePath("Music/Hudba/Z telefonu/Nová písnička.m4a")));
+        QVERIFY(click("Smazat a synchronizovat"));
+        QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(phone.filePath("Music/Hudba/Z telefonu/Nová písnička.m4a")), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
+        picture("53-phone-done");
+
+        // Three songs are edited here and two of them in the phone as well.
+        QStringList edited;
+        for (const Track &track : std::vector<Track>(m_services->library.tracks())) {
+            if (!track.missing && edited.size() < 3) {
+                TagChanges changes;
+                changes.genre = "Upraveno";
+                const QFuture<QString> done = m_services->library.editTags(track.id, changes);
+                QTRY_VERIFY_WITH_TIMEOUT(done.isFinished(), 10000);
+                QCOMPARE(done.result(), QString());
+                edited.append(track.path);
+            }
+        }
+        const auto change = [&phone](const QString &path) {
+            QFile file(phone.filePath("Music/Hudba/") + path);
+            return file.open(QIODevice::Append) && file.write("changed") == 7;
+        };
+        QVERIFY(change(edited[0]) && change(edited[1]));
+        QVERIFY(change("Dvakrát.mp3") && change("dvakrát.mp3"));
+        QVERIFY(click("Porovnat znovu"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
+        QCOMPARE(m_services->phoneSync.different(), 2);
+        QCOMPARE(m_services->phoneSync.files(), 1);
+        QCOMPARE(m_services->phoneSync.groups().size(), 3);
+        m_window->resize(420, 900);
+        QTest::qWait(500);
+        QVERIFY(click("Rozdílné verze"));
+        picture("54-phone-versions-narrow");
+        m_window->resize(1180, 740);
+        QTest::qWait(500);
+        QVERIFY(click("Nechat každou, jak je"));
+        QTest::qWait(300);
+        picture("55-phone-versions");
+        QVERIFY(click("Použít tu z počítače"));
+        QTest::qWait(300);
+        QVERIFY(click("Synchronizovat"));
+        QTest::qWait(300);
+        picture("56-phone-replace");
+        QVERIFY(m_services->phoneSync.state() == PhoneSync::Ready);
+        QVERIFY(click("Přepsat a synchronizovat"));
+        QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.different(), 0, 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
+        QCOMPARE(m_services->phoneSync.message(), QString("Hotovo, až na vynechané soubory."));
+        for (const QString &path : std::as_const(edited)) {
+            QCOMPARE(QFileInfo(phone.filePath("Music/Hudba/") + path).size(), QFileInfo(m_services->library.root() + '/' + path).size());
+        }
+        QVERIFY(click("Skladby"));
+        qunsetenv("PULS_PHONE");
+    }
+
+    void otherPrograms()
+    {
+        Mpris mpris(*m_services);
+        const QString service = "org.mpris.MediaPlayer2.puls";
+        const QString path = "/org/mpris/MediaPlayer2";
+        const QString interface = "org.mpris.MediaPlayer2.Player";
+        QDBusConnection listener = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "listener");
+        QVERIFY(listener.connect(service, path, "org.freedesktop.DBus.Properties", "PropertiesChanged", this, SLOT(propertiesChanged(QString, QVariantMap, QStringList))));
+        const auto ask = [&](const QString &method) { return busctl({"call", service, path, interface, method}); };
+        const auto read = [&](const QString &property) {
+            return QJsonDocument::fromJson(busctl({"get-property", service, path, interface, property})).object().value("data");
+        };
+
+        play();
+        QCOMPARE(read("PlaybackStatus").toString(), QString("Playing"));
+        const Track *track = m_services->library.track(m_services->player.trackId());
+        QTRY_VERIFY(read("Metadata").toObject().contains("mpris:artUrl") || !track->hasCover);
+        const QJsonObject metadata = read("Metadata").toObject();
+        QCOMPARE(metadata["xesam:title"].toObject()["data"].toString(), track->shownTitle());
+        QCOMPARE(metadata["xesam:artist"].toObject()["data"].toArray().at(0).toString(), track->shownArtist());
+        QCOMPARE(metadata["mpris:length"].toObject()["data"].toDouble(), track->duration * 1000.0);
+        if (track->hasCover) {
+            QVERIFY(QFile::exists(QUrl(metadata["mpris:artUrl"].toObject()["data"].toString()).toLocalFile()));
+        }
+        QVERIFY(std::abs(read("Position").toDouble() / 1e6 - m_services->player.position()) < 1.0);
+
+        m_services->player.playTracks({m_services->library.tracks()[0].id, m_services->library.tracks()[1].id}, 0);
+        QTRY_VERIFY(m_services->player.isPlaying());
+        QTest::qWait(300);
+        m_announced.clear();
+        QVERIFY(!ask("Next").startsWith("failed"));
+        QTRY_COMPARE(m_services->player.trackId(), m_services->library.tracks()[1].id);
+        QTRY_VERIFY(m_announced.contains("Metadata"));
+        QCOMPARE(m_announced.count("Metadata"), 1); // once and complete
+        QVERIFY(!read("CanGoNext").toBool());
+        ask("PlayPause");
+        QTRY_VERIFY(!m_services->player.isPlaying());
+        QTRY_VERIFY(m_announced.contains("PlaybackStatus"));
+        QCOMPARE(read("PlaybackStatus").toString(), QString("Paused"));
+        ask("Play");
+        QTRY_VERIFY(m_services->player.isPlaying());
+        busctl({"call", service, path, interface, "SetPosition", "ox", Mpris::trackPath(m_services->player.trackId()).path(), "30000000"});
+        QTRY_VERIFY(std::abs(m_services->player.position() - 30.0) < 2.0);
+        busctl({"call", service, path, interface, "SetPosition", "ox", "/org/puls/track/999999", "90000000"}); // for a song before
+        QTest::qWait(200);
+        QVERIFY(m_services->player.position() < 40.0);
+        busctl({"set-property", service, path, interface, "LoopStatus", "s", "Track"});
+        QCOMPARE(m_services->queue.repeat(), PlayQueue::Repeat::One);
+        busctl({"set-property", service, path, interface, "LoopStatus", "s", "None"});
+        QCOMPARE(m_services->queue.repeat(), PlayQueue::Repeat::Off);
+        QCOMPARE(QJsonDocument::fromJson(busctl({"get-property", service, path, "org.mpris.MediaPlayer2", "Identity"})).object().value("data").toString(), QString("Puls"));
+        QDBusConnection::disconnectFromBus("listener");
+    }
+
+    // Nobody can see on a hidden screen whether it is smooth, but the work behind every picture
+    // can be measured: a screen with 240 Hz leaves 4.2 ms for it.
+    void smoothness()
+    {
+        if (qEnvironmentVariableIsEmpty("PULS_BENCH")) {
+            QSKIP("a measurement, only on request (PULS_BENCH=1)");
+        }
+        const QSize before = m_window->size();
+        m_window->resize(2048, 1152); // 2560 × 1440 at 125 %
+        QTest::qWait(500);
+        play();
+        const auto wheel = [this] {
+            const QPointF place(500, 600);
+            QWheelEvent event(place, m_window->mapToGlobal(place), {}, QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(m_window, &event);
+        };
+        QVERIFY(click("Skladby"));
+        measure("skladby, stojí", 3000, [] { });
+        measure("skladby, rolování", 4000, wheel);
+        QVERIFY(click("Statistiky"));
+        measure("statistiky, rolování", 2000, wheel);
+        QVERIFY(click("Skladby"));
+        QTest::keyClick(m_window, Qt::Key_F);
+        m_services->settings.setStageStyle(0);
+        QTest::qWait(700);
+        measure("vizualizace kolem obalu", 3000, [] { });
+        m_services->settings.setStageStyle(1);
+        QTest::qWait(700);
+        measure("černá díra", 3000, [] { });
+        m_services->settings.setStageStyle(0);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(400);
+        m_services->player.pause();
+        QTest::qWait(1500);
+        measure("pozastaveno", 2000, [] { });
+        m_window->resize(before);
+        QTest::qWait(300);
+    }
+
+    void narrowWindow()
+    {
+        m_window->resize(420, 760);
+        QTest::qWait(500);
+        picture("11-narrow");
+        // The tabs and the buttons of the window must not lie over each other.
+        QQuickItem *last = find("Nastavení");
+        QQuickItem *close = find("Zavřít");
+        QVERIFY(last && close);
+        const auto left = [](QQuickItem *item) { return item->mapToScene({0, 0}).x(); };
+        QVERIFY2(left(last) + last->width() <= left(close), qPrintable(QString("%1 + %2, %3").arg(left(last)).arg(last->width()).arg(left(close))));
+        m_window->resize(1180, 740);
+        QTest::qWait(500);
+    }
+
+    void lightLook()
+    {
+        QVERIFY(click("Nastavení"));
+        m_services->settings.setColours(1);
+        QTest::qWait(100);
+        const auto colourOf = [this](const QString &text) {
+            QQuickItem *label = find(text, {"text"}, m_window->contentItem());
+            while (label && !label->inherits("QQuickText")) {
+                label = find(text, {"text"}, label->childItems().value(0));
+            }
+            return label ? label->property("color").value<QColor>() : QColor();
+        };
+        QVERIFY(colourOf("Světlé").lightnessF() > 0.9); // on the accent colour
+        QVERIFY(colourOf("Tmavé").lightnessF() < 0.3);
+        picture("12-light");
+        m_services->settings.setColours(2);
+    }
+};
+
+UiTest *UiTest::s_self = nullptr;
+
+int main(int argc, char **argv)
+{
+    prepareApplication();
+    QGuiApplication application(argc, argv);
+    setlocale(LC_NUMERIC, "C");
+    UiTest test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "tst_ui.moc"

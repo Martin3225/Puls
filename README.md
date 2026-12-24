@@ -1,0 +1,81 @@
+# Puls
+
+Přehrávač hudby pro Linux: klidný vzhled ve stylu Gapless, prolínání skladeb, vizualizace, statistiky s ročním přehledem, mixy, video k písničkám, stahování z YouTube a synchronizace s telefonem.
+
+## Instalace
+
+```bash
+scripts/install.sh
+```
+
+Sestaví přehrávač a nainstaluje ho jen pro tebe do `~/.local`. Odebrat jde příkazem `scripts/install.sh --remove`, statistiky a nastavení přitom zůstanou.
+
+Ke stahování a videu je potřeba `yt-dlp` a `deno`, k synchronizaci `rsync` a KDE Connect:
+
+```bash
+sudo pacman -S --needed yt-dlp deno rsync kdeconnect
+```
+
+## Co umí
+
+- **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
+- **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře.
+- **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz. Zvuk je vždycky ze souboru na disku.
+- **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
+- **Statistiky:** počítají se od prvního spuštění. Jako přehrání platí aspoň polovina skladby nebo čtyři minuty.
+- **Mixy:** čistá náhoda, podle nálady, podle poslechu a vlastní pravidla.
+- **Telefon:** obousměrná synchronizace přes KDE Connect a rsync. Nejdřív ukáže, co se bude dít, a nic nemaže, dokud si to nevybereš a nepotvrdíš. Když se skladba změnila na obou stranách, zeptá se, která verze platí. Skladbu, kterou má každá strana v jiné složce, vynechá a řekne to.
+
+## Zásady, které hlídají testy
+
+- Úprava metadat, stahování ani synchronizace nemění čas změny existujících souborů.
+- Přehrávač soubory sám nepřejmenovává ani nepřesouvá. Jen synchronizace zopakuje na druhé straně přesun, který uděláš ty.
+- Metadata se zapisují do kopie. Ta nahradí původní soubor, až když se ověří, že je v ní zvuk do posledního bajtu stejný.
+- Co synchronizace v počítači nahradí nebo na tvoje přání smaže, to jde do koše. Telefon koš nemá, proto se před mazáním v něm vždycky ptá.
+- Když okno není vidět nebo hudba nehraje, nic se nekreslí a nepočítá. V KDE to platí i pro okno schované pod jiným, třeba pod hrou přes celou obrazovku; přehrávač k tomu ale musí být nainstalovaný.
+
+## Klávesy
+
+| Klávesa | Co udělá |
+| --- | --- |
+| Mezerník | přehrát, pozastavit |
+| Ctrl+→, Ctrl+← | další, předchozí skladba |
+| →, ← | posun o 5 s |
+| Ctrl+Shift+C | zkopírovat odkaz na YouTube |
+| Ctrl+V | stáhnout odkaz ze schránky |
+| Ctrl+E | upravit metadata |
+| Ctrl+F | hledat |
+| Ctrl+↑, Ctrl+↓ | hlasitost |
+| F, V, F11 | vizualizace, video, celá obrazovka |
+| Esc | zpět |
+| Ctrl+, | nastavení |
+| Ctrl+Q | ukončit |
+
+## Kde co je
+
+| Místo | Obsah |
+| --- | --- |
+| `~/.config/puls/puls.conf` | nastavení |
+| `~/.local/share/puls/puls.db` | statistiky, hodnocení, nálady, mixy (SQLite) |
+| `~/.cache/puls` | zmenšené obaly, dá se kdykoliv smazat |
+
+## Pro vývoj
+
+C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Video kreslí libmpv, metadata čte a zapisuje TagLib.
+
+| Složka | Obsah |
+| --- | --- |
+| `src/audio` | dekódování, prolínání, výstup |
+| `src/dsp` | hlasitost, tempo, spektrum |
+| `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
+| `src/app` | propojení s oknem a s ostatními programy |
+| `qml`, `shaders` | vzhled |
+| `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce |
+
+```bash
+cmake -B build -G Ninja
+cmake --build build
+ctest --test-dir build
+```
+
+Proměnná `PULS_HOME=/nějaká/složka` spustí přehrávač s odděleným profilem a `PULS_AUDIO_OUTPUT=null` bez zvuku.

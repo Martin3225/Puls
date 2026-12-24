@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Puls
+GenericName=Music Player
+GenericName[cs]=Přehrávač hudby
+Comment=Plays your music, with crossfading, statistics and videos
+Comment[cs]=Hudba s prolínáním, statistikami, mixy a videem
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/puls %U
+Icon=puls
+Terminal=false
+Categories=AudioVideo;Audio;Player;Qt;
+Keywords=music;player;audio;hudba;přehrávač;písničky;
+StartupNotify=true
+StartupWMClass=puls
+SingleMainWindow=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
+Actions=toggle;next;
+
+[Desktop Action toggle]
+Name=Play or pause
+Name[cs]=Přehrát nebo pozastavit
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/puls --toggle
+
+[Desktop Action next]
+Name=Next song
+Name[cs]=Další skladba
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/puls --next

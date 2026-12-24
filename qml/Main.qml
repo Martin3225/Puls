@@ -1,0 +1,296 @@
+import QtQuick
+import Puls
+
+Window {
+    id: window
+
+    readonly property bool folded: width < 780
+    readonly property bool floating: visibility === Window.Windowed && !Settings.systemFrame
+    property bool playerOpen: false
+
+    title: player.empty ? "Puls" : player.song.title + " – " + (player.song.artist || "Puls")
+    width: Settings.windowWidth
+    height: Settings.windowHeight
+    minimumWidth: 380
+    minimumHeight: 520
+    color: "transparent"
+    flags: Settings.systemFrame ? Qt.Window : Qt.Window | Qt.FramelessWindowHint
+
+    function download(text: string) {
+        if (Downloads.add(text) > 0) {
+            stage.close();
+            playerOpen = false;
+            library.show("downloads");
+        } else {
+            App.notify(qsTr("Není tu žádný odkaz ke stažení"));
+        }
+    }
+
+    onFloatingChanged: App.setShadow(floating, 12)
+    onVisibleChanged: {
+        if (visible)
+            App.setShadow(floating, 12);
+    }
+    onClosing: close => {
+        remember();
+        if (Settings.keepRunning && Player.playing) {
+            close.accepted = false;
+            hide();
+        } else {
+            App.quit();
+        }
+    }
+
+    function remember() {
+        if (visibility === Window.Windowed) {
+            Settings.windowWidth = width;
+            Settings.windowHeight = height;
+        }
+        if (visibility === Window.Windowed || visibility === Window.Maximized)
+            Settings.windowMaximized = visibility === Window.Maximized;
+    }
+    Connections {
+        target: Application
+
+        function onAboutToQuit() {
+            window.remember();
+        }
+    }
+
+    Binding {
+        target: Visualizer
+        property: "wanted"
+        value: Settings.pulse && !stage.open
+    }
+    Binding {
+        target: Theme
+        property: "corner"
+        value: window.floating ? 12 : 0
+    }
+    Backdrop {
+        anchors.fill: parent
+        radius: Theme.corner
+        pulse: Settings.pulse ? Visualizer.bass : 0
+        visible: !stage.covers
+    }
+
+    LibraryPane {
+        id: library
+
+        width: window.folded ? parent.width : parent.width - player.width
+        height: parent.height - (window.folded ? mini.height : 0)
+        window: window
+        menu: songMenu
+        showWindowButtons: window.folded
+        onRecapRequested: (period, day) => recap.show(period, day)
+        visible: !stage.covers && (!window.folded || !window.playerOpen || player.y > 0)
+    }
+    Rectangle {
+        x: library.width
+        width: 1
+        height: parent.height
+        color: Theme.line
+        visible: !window.folded && !stage.covers
+    }
+    MiniPlayer {
+        id: mini
+
+        width: parent.width
+        anchors.bottom: parent.bottom
+        visible: window.folded && library.visible
+        onOpened: window.playerOpen = true
+    }
+    Item {
+        id: player
+
+        property alias empty: nowPlaying.empty
+        property alias song: nowPlaying.song
+
+        x: window.folded ? 0 : window.width - width
+        y: window.folded && !window.playerOpen ? window.height : 0
+        width: window.folded ? window.width : Math.round(Math.max(350, Math.min(620, window.width * 0.42)))
+        height: window.height
+        visible: y < window.height && !stage.covers
+
+        Behavior on y {
+            enabled: window.folded
+            NumberAnimation {
+                duration: 260
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Backdrop {
+            anchors.fill: parent
+            visible: window.folded
+            radius: Theme.corner
+        }
+        NowPlaying {
+            id: nowPlaying
+
+            anchors.fill: parent
+            window: window
+            menu: songMenu
+            folded: window.folded
+            onFoldRequested: window.playerOpen = false
+            onQueueRequested: {
+                window.playerOpen = false;
+                library.show("queue");
+            }
+            onEditRequested: track => editor.edit(track)
+            onStageRequested: video => stage.show(video)
+        }
+    }
+    Stage {
+        id: stage
+
+        // Nothing underneath has to be drawn once it is fully there.
+        readonly property bool covers: open && opacity === 1
+
+        anchors.fill: parent
+        window: window
+    }
+
+    Recap {
+        id: recap
+
+        anchors.fill: parent
+        window: window
+    }
+
+    ResizeFrame {
+        anchors.fill: parent
+        window: window
+        visible: window.floating
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.corner
+        color: "transparent"
+        border.color: Theme.dark ? "#1affffff" : "#14000000"
+        visible: window.floating
+    }
+
+    SongMenu {
+        id: songMenu
+
+        onEditRequested: track => editor.edit(track)
+        onSimilarRequested: track => MixList.playSimilar(track)
+        onVideoRequested: track => {
+            if (track !== Player.trackId)
+                Player.playTracks([track], 0);
+            stage.show(true);
+        }
+        onFolderRequested: folder => {
+            window.playerOpen = false;
+            library.openFolder(folder);
+        }
+        onArtistRequested: artist => {
+            window.playerOpen = false;
+            library.openArtist(artist);
+        }
+    }
+    TagEditor {
+        id: editor
+    }
+    Toasts {
+        anchors.fill: parent
+        lift: mini.visible ? mini.height : 0
+    }
+
+    Shortcut {
+        sequence: "Space"
+        onActivated: Player.toggle()
+    }
+    Shortcut {
+        sequence: "Ctrl+Right"
+        onActivated: Player.next()
+    }
+    Shortcut {
+        sequence: "Ctrl+Left"
+        onActivated: Player.previous()
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: !recap.open
+        onActivated: Player.seek(Player.position() + 5)
+    }
+    Shortcut {
+        sequence: "Left"
+        enabled: !recap.open
+        onActivated: Player.seek(Player.position() - 5)
+    }
+    Shortcut {
+        sequence: "Ctrl+Up"
+        onActivated: Settings.volume = Math.min(1, Settings.volume + 0.05)
+    }
+    Shortcut {
+        sequence: "Ctrl+Down"
+        onActivated: Settings.volume = Math.max(0, Settings.volume - 0.05)
+    }
+    Shortcut {
+        sequences: ["Ctrl+F", "/"]
+        onActivated: library.search()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+C"
+        onActivated: App.copyLink(Player.trackId)
+    }
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        onActivated: window.download(App.clipboardText())
+    }
+    Connections {
+        target: App
+
+        function onLinksDropped(text) {
+            window.download(text);
+        }
+    }
+    DropArea {
+        anchors.fill: parent
+        onEntered: drag => drag.accepted = drag.hasUrls || drag.hasText
+        onDropped: drop => window.download(drop.hasUrls ? drop.urls.join("\n") : drop.text)
+    }
+    Shortcut {
+        sequence: "Ctrl+E"
+        onActivated: {
+            if (Player.trackId)
+                editor.edit(Player.trackId);
+        }
+    }
+    Shortcut {
+        sequence: "F"
+        onActivated: stage.open ? stage.close() : stage.show(false)
+    }
+    Shortcut {
+        sequence: "V"
+        onActivated: {
+            if (!stage.open)
+                stage.show(true);
+            else
+                stage.video = !stage.video;
+        }
+    }
+    Shortcut {
+        sequence: "F11"
+        onActivated: {
+            if (!stage.open)
+                stage.show(false);
+            stage.toggleFullScreen();
+        }
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: stage.open && !recap.open
+        onActivated: stage.close()
+    }
+    Shortcut {
+        sequence: "Ctrl+Q"
+        onActivated: App.quit()
+    }
+    Shortcut {
+        sequence: "Ctrl+,"
+        onActivated: library.show("settings")
+    }
+}

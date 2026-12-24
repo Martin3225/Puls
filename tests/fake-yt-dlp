@@ -1,0 +1,49 @@
+#!/usr/bin/python3 -I
+"""Answers like yt-dlp, without the internet. FAKE_VIDEOS is a folder with one JSON file per id
+(what `yt-dlp -J` would say) and song.m4a, the sound that every download gives."""
+import json
+import os
+import re
+import shutil
+import sys
+import time
+
+folder = os.environ["FAKE_VIDEOS"]
+arguments = sys.argv[1:]
+with open(os.path.join(folder, "calls.txt"), "a") as calls:
+    calls.write(json.dumps(arguments) + "\n")
+
+
+def option(name):
+    return arguments[arguments.index(name) + 1] if name in arguments else None
+
+
+known = option("--load-info-json")
+if known:
+    info = json.load(open(known))
+else:
+    link = arguments[-1]
+    name = (re.search(r"(?:v=|list=)([\w-]+)", link) or re.search(r"([\w-]+)$", link)).group(1)
+    try:
+        info = json.load(open(os.path.join(folder, name + ".json")))
+    except FileNotFoundError:
+        info = {"error": f"[youtube] {name}: Video unavailable"}
+
+if "error" in info:
+    print("ERROR: " + info["error"], file=sys.stderr)
+    if "-J" in arguments:
+        print("null")
+    sys.exit(1)
+if "-J" in arguments:
+    time.sleep(info.get("wait_info", 0))
+    print(json.dumps(info))
+    sys.exit(0)
+
+target = option("-P")
+total = 1_000_000
+for step in range(5):
+    print(f"PULS {step * total // 4} {'NA' if step % 2 else total} {total} {'NA' if step == 0 else 2.5e6}", flush=True)
+    time.sleep(0.02)
+time.sleep(info.get("wait", 0))
+shutil.copy(os.path.join(folder, "song.m4a"), os.path.join(target, "song.m4a"))
+json.dump(info, open(os.path.join(target, "song.info.json"), "w"))
