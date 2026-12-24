@@ -86,6 +86,8 @@ Popup {
         spacing: 14
 
         Flickable {
+            id: scroll
+
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: form.implicitHeight
@@ -93,6 +95,9 @@ Popup {
             clip: true
             ScrollBar.vertical: SlimScroll {}
 
+            SmoothWheel {
+                flick: scroll
+            }
             ColumnLayout {
                 id: form
 

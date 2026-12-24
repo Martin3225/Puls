@@ -148,6 +148,31 @@ private:
         }
         return nullptr;
     }
+    // What scrolls around an item.
+    static QQuickItem *scrolled(QQuickItem *item)
+    {
+        while (item && !item->property("contentY").isValid()) {
+            item = item->parentItem();
+        }
+        return item;
+    }
+    // In a low window a form scrolls, by the wheel as far as any other page.
+    void scrollForm(const QString &inside)
+    {
+        const QSize before = m_window->size();
+        m_window->resize(before.width(), 520);
+        QTest::qWait(400);
+        QQuickItem *form = scrolled(find(inside));
+        QVERIFY(form);
+        const double length = form->property("contentHeight").toDouble() - form->height();
+        QVERIFY2(length > 60, qPrintable(QString::number(length)));
+        turnWheel(-120, centre(form));
+        QTRY_VERIFY(std::abs(form->property("contentY").toDouble() - std::min(length, 130.0)) < 1.0);
+        turnWheel(1200, centre(form));
+        QTRY_COMPARE(form->property("contentY").toDouble(), 0.0);
+        m_window->resize(before);
+        QTest::qWait(400);
+    }
     // A mouse as Qt sees it on Wayland. With a phase it is the movement of fingers on a touchpad.
     void turnWheel(int angle, const QPointF &place = {400, 400}, Qt::ScrollPhase phase = Qt::NoScrollPhase)
     {
@@ -779,11 +804,7 @@ private slots:
             QTest::qWait(300);
             picture(file);
         }
-        QQuickItem *scroll = find("Klávesové zkratky");
-        QVERIFY(scroll);
-        while (scroll && !scroll->property("contentY").isValid()) {
-            scroll = scroll->parentItem();
-        }
+        QQuickItem *scroll = scrolled(find("Klávesové zkratky"));
         QVERIFY(scroll);
         scroll->setProperty("contentY", scroll->property("contentHeight").toDouble() - scroll->height());
         QTest::qWait(300);
@@ -797,6 +818,7 @@ private slots:
         QTest::keyClick(m_window, Qt::Key_E, Qt::ControlModifier);
         QTest::qWait(400);
         picture("09-editor");
+        scrollForm("Metadata");
         QTest::keyClick(m_window, Qt::Key_A, Qt::ControlModifier);
         for (const char letter : QByteArray("Changed title")) {
             QTest::keyClick(m_window, letter);
@@ -857,10 +879,7 @@ private slots:
         QTest::qWait(1000); // the backdrop of the last song is gone by then
         const auto toggle = [this] { return find("Statické pozadí", {"name"}, m_window->contentItem()); };
         QVERIFY(toggle());
-        QQuickItem *page = toggle();
-        while (page && !page->property("contentY").isValid()) {
-            page = page->parentItem();
-        }
+        QQuickItem *page = scrolled(toggle());
         QVERIFY(page);
         page->setProperty("contentY", toggle()->mapToItem(page, QPointF()).y() - 200);
         // How many colours a place with nothing but the backdrop goes through.
@@ -1007,6 +1026,16 @@ private slots:
         QVERIFY(click("Mixy"));
         QTest::qWait(600);
         picture("20-mixes");
+        turnWheel(-2400); // down to the button
+        QTest::qWait(700);
+        QVERIFY(click("Nový mix podle pravidel"));
+        QTest::qWait(400);
+        scrollForm("Název mixu");
+        picture("63-mix-editor");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(400);
+        turnWheel(2400);
+        QTest::qWait(700);
         QVERIFY(click("Čistá náhoda"));
         QTest::qWait(300);
         picture("21-mix");

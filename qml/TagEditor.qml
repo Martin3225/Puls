@@ -114,10 +114,15 @@ Popup {
     }
 
     contentItem: Flickable {
+        id: scroll
+
         contentHeight: content.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: contentHeight > height
 
+        SmoothWheel {
+            flick: scroll
+        }
         ColumnLayout {
             id: content
 
