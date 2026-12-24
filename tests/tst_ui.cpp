@@ -1636,6 +1636,14 @@ private slots:
         QVERIFY(last && close);
         const auto left = [](QQuickItem *item) { return item->mapToScene({0, 0}).x(); };
         QVERIFY2(left(last) + last->width() <= left(close), qPrintable(QString("%1 + %2, %3").arg(left(last)).arg(last->width()).arg(left(close))));
+        // A wide control must not squeeze its name into a column of letters.
+        QVERIFY(click("Settings"));
+        QTest::qWait(500);
+        for (const char *name : {"Highest video quality", "Language"}) {
+            QQuickItem *label = find(name, {"text"}, m_window->contentItem());
+            QVERIFY(label);
+            QCOMPARE(label->property("lineCount").toInt(), 1);
+        }
         m_window->resize(1180, 740);
         QTest::qWait(500);
     }

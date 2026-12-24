@@ -203,7 +203,7 @@ ScrollPage {
 
             Repeater {
                 model: [[qsTr("Space"), qsTr("Play or pause")], ["Ctrl + →  ←", qsTr("Next and previous song")], ["→  ←", qsTr("Move by 5 seconds")],
-                    ["Ctrl + ↑  ↓", qsTr("Volume")], ["Ctrl + Shift + C", qsTr("Copy the link to YouTube")], ["Ctrl + V", qsTr("Download the link from the clipboard")],
+                    ["Ctrl + ↑  ↓", qsTr("Volume")], ["Ctrl + Shift + C", qsTr("Copy the link to YouTube")], ["Ctrl + V", qsTr("Download the copied link")],
                     ["Ctrl + E", qsTr("Edit metadata")], ["Ctrl + F", qsTr("Search")], ["F", qsTr("Visualisation")], ["E", qsTr("Equalizer and effects")], ["V", qsTr("Video of the song")],
                     ["F11", qsTr("Full screen")], ["Ctrl + Q", qsTr("Quit")]]
 

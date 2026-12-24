@@ -1794,7 +1794,7 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Zkopírovat odkaz na YouTube</translation>
     </message>
     <message>
-        <source>Download the link from the clipboard</source>
+        <source>Download the copied link</source>
         <translation>Stáhnout odkaz ze schránky</translation>
     </message>
     <message>
