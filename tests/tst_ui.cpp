@@ -43,6 +43,7 @@ private:
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     QQuickWindow *m_window = nullptr;
     QStringList m_warnings;
+    QElapsedTimer m_clock;
     static UiTest *s_self;
 
     static void collect(QtMsgType type, const QMessageLogContext &, const QString &message)
@@ -147,11 +148,26 @@ private:
         }
         return nullptr;
     }
-    void turnWheel(int angle)
+    // A mouse as Qt sees it on Wayland. With a phase it is the movement of fingers on a touchpad.
+    void turnWheel(int angle, const QPointF &place = {400, 400}, Qt::ScrollPhase phase = Qt::NoScrollPhase)
     {
-        const QPointF place(400, 400);
-        QWheelEvent event(place, m_window->mapToGlobal(place), {}, QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        static const QPointingDevice pointer("touchpad", 0, QInputDevice::DeviceType::TouchPad, QPointingDevice::PointerType::Finger,
+                                             QInputDevice::Capability::Position | QInputDevice::Capability::Scroll | QInputDevice::Capability::PixelScroll, 1, 0);
+        const auto source = phase == Qt::NoScrollPhase ? Qt::MouseEventNotSynthesized : Qt::MouseEventSynthesizedBySystem;
+        QWheelEvent event(place, m_window->mapToGlobal(place), QPoint(0, angle / 8), QPoint(0, angle), Qt::NoButton, Qt::NoModifier, phase, false, source, &pointer);
+        event.setTimestamp(m_clock.elapsed());
         QCoreApplication::sendEvent(m_window, &event);
+    }
+    static QString mouse()
+    {
+        return QCoreApplication::applicationDirPath() + "/mouse";
+    }
+    bool turnRealWheel(const QPoint &place, int angle, int times)
+    {
+        QProcess process;
+        process.setProcessChannelMode(QProcess::ForwardedChannels);
+        process.start(mouse(), {QString::number(place.x()), QString::number(place.y()), QString::number(angle), QString::number(times), "8"});
+        return QTest::qWaitFor([&] { return process.state() == QProcess::NotRunning; }, 10000) && process.exitCode() == 0;
     }
     // What stands in the text box that has the keyboard.
     QString typed() const
@@ -283,6 +299,7 @@ private slots:
     void initTestCase()
     {
         s_self = this;
+        m_clock.start();
         qInstallMessageHandler(collect);
         QVERIFY2(!qEnvironmentVariableIsEmpty("PULS_HOME") && qEnvironmentVariable("PULS_AUDIO_OUTPUT") == "null",
                  "this test must not touch the real profile or the speakers");
@@ -408,8 +425,59 @@ private slots:
         QTest::qWait(700);
         const double whole = place();
         qInfo("moved %.0f of %.0f while the wheel was turning, the end is at %.0f", slow, whole, end);
+        QVERIFY(whole > 900);
         QVERIFY(slow > 0.5 * whole);
         QVERIFY(spin(120, 60) < -0.9 * whole);
+    }
+
+    // Fingers move the list by exactly as much as they move themselves.
+    void touchpad()
+    {
+        QQuickItem *view = list();
+        QVERIFY(view);
+        QTest::qWait(700);
+        const double from = view->property("contentY").toDouble();
+        turnWheel(0, {400, 400}, Qt::ScrollBegin);
+        for (int i = 0; i < 20; ++i) {
+            turnWheel(-80, {400, 400}, Qt::ScrollUpdate);
+            QTest::qWait(8);
+        }
+        const double moved = view->property("contentY").toDouble() - from;
+        turnWheel(0, {400, 400}, Qt::ScrollEnd);
+        qInfo("moved by %.0f", moved);
+        QVERIFY(std::abs(moved - 200) < 25);
+        QTest::qWait(700);
+        turnWheel(2400);
+        QTRY_COMPARE(view->property("contentY").toDouble(), from);
+    }
+
+    // The same through the compositor. Only this shows which kind of device Qt takes a mouse for.
+    void realWheel()
+    {
+        if (!QFileInfo::exists(mouse())) {
+            QSKIP("the mouse for this test was not built, libei is missing");
+        }
+        const bool grid = m_services->settings.grid();
+        m_services->settings.setGrid(false); // rows make a longer list
+        m_window->showFullScreen(); // so that a place in the window is the same place on the screen
+        const auto back = qScopeGuard([&] {
+            m_services->settings.setGrid(grid);
+            m_window->showNormal();
+            QTest::qWait(700);
+        });
+        QTest::qWait(700);
+        QQuickItem *view = list();
+        QVERIFY(view);
+        const auto place = [view] { return view->property("contentY").toDouble(); };
+        const double from = place();
+        const double length = view->property("contentHeight").toDouble() - view->height();
+        QVERIFY2(length > 1000, qPrintable(QString::number(length)));
+        QVERIFY(turnRealWheel({400, 400}, -15, 60)); // 7.5 turns
+        const double moved = place() - from;
+        qInfo("moved by %.0f of %.0f while the wheel was turning", moved, length);
+        QVERIFY(moved > 700);
+        QVERIFY(turnRealWheel({400, 400}, 120, 30));
+        QTRY_COMPARE(place(), from);
     }
 
     // The cover moves with the bass by fractions of a pixel, and its straight edges must do the same.
@@ -1098,9 +1166,7 @@ private slots:
         QTest::qWait(500);
         play();
         const auto wheel = [this] {
-            const QPointF place(500, 600);
-            QWheelEvent event(place, m_window->mapToGlobal(place), {}, QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
-            QCoreApplication::sendEvent(m_window, &event);
+            turnWheel(-120, {500, 600});
         };
         QVERIFY(click("Skladby"));
         measure("skladby, stojí", 3000, [] { });

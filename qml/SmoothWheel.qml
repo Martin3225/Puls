@@ -1,7 +1,7 @@
 import QtQuick
 
-// Mouse wheel scrolling that glides at the full refresh rate of the screen. Touchpads report
-// real movement and are left to the Flickable.
+// Mouse wheel scrolling that glides at the full refresh rate of the screen. On Wayland Qt calls every
+// pointer a touchpad; fingers are known by the phases of their movement, which a wheel does not have.
 WheelHandler {
     id: root
 
@@ -37,8 +37,12 @@ WheelHandler {
     }
 
     target: null
-    acceptedDevices: PointerDevice.Mouse
+    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
     onWheel: event => {
+        if (event.phase !== Qt.NoScrollPhase) {
+            flick.contentY = bounded(flick.contentY - event.pixelDelta.y); // as far as the fingers went
+            return;
+        }
         const turns = event.angleDelta.y / 120;
         if (turns === 0)
             return;
