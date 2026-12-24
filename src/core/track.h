@@ -9,8 +9,8 @@ namespace Puls
 
 struct Track
 {
-    qint64 id = 0;
-    QString path; // relative to the library folder
+    qint64 id = 0; // negative for a guest
+    QString path; // relative to the library folder, whole for a guest
     qint64 size = 0;
     qint64 mtime = 0; // nanoseconds since 1970
 
@@ -47,6 +47,8 @@ struct Track
 
     QString searchText;
 
+    // From outside the library. It plays like any other song, but nothing about it is remembered.
+    bool isGuest() const { return id < 0; }
     QString folder() const;
     QString fileName() const;
     QString shownTitle() const;

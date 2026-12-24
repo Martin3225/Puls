@@ -37,7 +37,8 @@ public:
     qint64 trackAt(int row) const override;
 
     void assign(const QList<qint64> &tracks, int start);
-    Q_INVOKABLE void insertNext(const QList<qint64> &tracks);
+    // Returns the row of the first one.
+    Q_INVOKABLE int insertNext(const QList<qint64> &tracks);
     Q_INVOKABLE void append(const QList<qint64> &tracks);
     Q_INVOKABLE void removeAt(int row);
     Q_INVOKABLE void move(int from, int to);

@@ -10,6 +10,7 @@ Exec=@CMAKE_INSTALL_FULL_BINDIR@/puls %U
 Icon=puls
 Terminal=false
 Categories=AudioVideo;Audio;Player;Qt;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/x-m4b;audio/aac;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-flac+ogg;audio/vnd.wave;audio/x-wav;audio/x-wavpack;audio/x-aiff;audio/matroska;audio/x-matroska;
 Keywords=music;player;audio;hudba;přehrávač;písničky;
 StartupNotify=true
 StartupWMClass=puls

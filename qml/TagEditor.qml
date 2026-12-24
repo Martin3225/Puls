@@ -179,6 +179,7 @@ Popup {
                         DropArea {
                             anchors.fill: parent
                             onDropped: drop => {
+                                drop.accept(Qt.CopyAction);
                                 if (drop.hasUrls)
                                     form.chooseCover(drop.urls[0]);
                             }
@@ -280,6 +281,7 @@ Popup {
                     Field {
                         id: moods
                         name: "moods"
+                        visible: form.track > 0 // nothing about a guest is remembered
                         label: qsTr("Nálady, oddělené čárkou (ukládají se jen do Pulsu)")
                     }
                 }

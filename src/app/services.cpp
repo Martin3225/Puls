@@ -47,7 +47,7 @@ Services::Services()
           queue,
           [this](qint64 id) -> std::optional<Player::Playable> {
               const Track *track = library.track(id);
-              if (!track || track->missing || !library.isAvailable()) {
+              if (!track || !library.isThere(*track)) {
                   return std::nullopt;
               }
               library.analyse(id); // asked for the current and the next song only
@@ -76,13 +76,16 @@ Services::Services()
 
     const auto updateFiles = [this] {
         QHash<qint64, QString> files;
-        for (const Track &track : library.tracks()) {
-            files.insert(track.id, library.absolutePath(track));
+        for (const std::vector<Track> &tracks : {std::cref(library.tracks()), std::cref(library.guests())}) {
+            for (const Track &track : tracks) {
+                files.insert(track.id, library.absolutePath(track));
+            }
         }
         covers.setFiles(files);
     };
     QObject::connect(&library, &Library::tracksReset, &player, updateFiles);
     QObject::connect(&library, &Library::rootChanged, &player, updateFiles);
+    QObject::connect(&library, &Library::guestsChanged, &player, updateFiles);
     QObject::connect(&library, &Library::trackChanged, &player, &Player::refreshTrack);
     QObject::connect(&library, &Library::trackAnalysed, &player, &Player::refreshTrack);
     QObject::connect(&player, &Player::heard, &library, &Library::addPlay);

@@ -49,12 +49,18 @@ public:
 
     const Track *track(qint64 id) const;
     const std::vector<Track> &tracks() const { return m_tracks; }
+    const std::vector<Track> &guests() const { return m_guests; }
     const Track *findByYoutubeId(const QString &id) const;
     const Track *findByPath(const QString &path) const;
     const Track *findSimilar(const Recording &recording) const; // perhaps under another link
-    QString absolutePath(const Track &track) const { return m_root + u'/' + track.path; }
+    QString absolutePath(const Track &track) const { return track.isGuest() ? track.path : m_root + u'/' + track.path; }
+    bool isThere(const Track &track) const { return track.isGuest() || (!track.missing && m_available); }
     // Volume correction that brings every song to the same loudness, 1 when unknown.
     static float levellingGain(const Track &track);
+
+    // The songs in these files and folders. What the library does not have becomes a guest until the
+    // program ends; what is not music is left out.
+    QFuture<QList<qint64>> open(const QStringList &files);
 
     void rescan();
     // The user has picked this folder. Any other time an empty one means that its disk is missing.
@@ -83,6 +89,7 @@ signals:
     void availableChanged();
     void scanningChanged();
     void tracksReset(); // songs were added, removed or moved
+    void guestsChanged();
     void trackChanged(qint64 id);
     void scanFinished(int added, int removed);
     void analysisProgress();
@@ -113,6 +120,8 @@ private:
     };
 
     static ScanResult scan(const QString &root, const QHash<QString, Known> &known, bool chosen);
+    static std::vector<Track> readOpened(const QStringList &files, const QString &root, const QHash<QString, qint64> &known);
+    QList<qint64> welcome(const std::vector<Track> &opened);
     void load();
     void applyScan(const ScanResult &result);
     void watch(const QStringList &folders);
@@ -127,6 +136,7 @@ private:
     QString m_root;
     std::vector<Track> m_tracks;
     QHash<qint64, std::size_t> m_index;
+    std::vector<Track> m_guests; // the first one has the id -1, the next one -2
     int m_present = 0;
     bool m_available = true;
     quint64 m_device = 0;

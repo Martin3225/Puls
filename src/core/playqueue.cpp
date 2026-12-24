@@ -91,7 +91,7 @@ void PlayQueue::insert(int row, const QList<qint64> &tracks, double order, doubl
     emit changed();
 }
 
-void PlayQueue::insertNext(const QList<qint64> &tracks)
+int PlayQueue::insertNext(const QList<qint64> &tracks)
 {
     const int row = m_current >= 0 ? m_current + 1 : std::min(m_resumeAt, size());
     const double before = row > 0 ? m_entries[row - 1].order : -1.0;
@@ -104,6 +104,7 @@ void PlayQueue::insertNext(const QList<qint64> &tracks)
     }
     const double step = (after - before) / static_cast<double>(tracks.size() + 1);
     insert(row, tracks, before + step, step);
+    return row;
 }
 
 void PlayQueue::append(const QList<qint64> &tracks)

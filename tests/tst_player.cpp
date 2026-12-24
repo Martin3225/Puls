@@ -174,6 +174,30 @@ private slots:
         QCOMPARE(rig.audible, (std::vector{1, 8, 7, 4, 5, 3, 6, 7, 8, 9, 1}));
     }
 
+    void openedSongsPlayAtOnceAndTheQueueGoesOn()
+    {
+        Rig rig;
+        rig.player.playTracks(rig.songs(9, kSampleRate), 1);
+        rig.run(kSampleRate / 4);
+        rig.player.playNow({8, 9});
+        QCOMPARE(rig.player.trackId(), 8);
+        rig.run(kSampleRate / 4);
+        rig.player.playNow({});
+        QCOMPARE(rig.player.trackId(), 8);
+        rig.run(9 * kSampleRate);
+        QCOMPARE(rig.audible, (std::vector{2, 8, 9, 3, 4, 5, 6, 7, 8, 9}));
+        // Nothing in the queue yet, or nothing playing.
+        Rig empty;
+        empty.songs(3, kSampleRate);
+        empty.player.playNow({3});
+        QVERIFY(empty.player.isPlaying());
+        QCOMPARE(empty.queue.size(), 1);
+        empty.player.pause();
+        empty.player.playNow({1, 2});
+        QVERIFY(empty.player.isPlaying());
+        QCOMPARE(empty.player.trackId(), 1);
+    }
+
     void removingThePlayingSongLetsItFinish()
     {
         Rig rig;

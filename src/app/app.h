@@ -62,6 +62,8 @@ public:
     Q_INVOKABLE static QString pictureFile(const QString &name);
     Q_INVOKABLE void playNext(double track);
     Q_INVOKABLE void enqueue(double track);
+    // What has been dropped on the window or given to the program: music plays, links are to be downloaded.
+    Q_INVOKABLE void open(const QList<QUrl> &urls);
     Q_INVOKABLE void notify(const QString &text);
     // Ends the program for good. QCoreApplication::quit() would first close the window, and that only
     // hides it when the music is to go on.
@@ -74,7 +76,7 @@ signals:
     void visibleChanged();
     void screenOnChanged();
     void toast(const QString &text);
-    void linksDropped(const QString &text); // on the icon, or as arguments of the program
+    void linksOpened(const QString &text);
 
 protected:
     bool eventFilter(QObject *object, QEvent *event) override;

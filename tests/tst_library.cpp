@@ -6,6 +6,7 @@
 #include <QBuffer>
 #include <QDateTime>
 #include <QDirIterator>
+#include <QMimeDatabase>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -132,6 +133,108 @@ private slots:
         QCOMPARE(bareTitle("Avicii - Levels (Official Video) [4K]"), QString("Avicii - Levels"));
         QCOMPARE(bareTitle("Avicii - The Nights(MP3_160K)_1"), QString("Avicii - The Nights_1"));
         QCOMPARE(bareTitle("Zombie (Live in Paris)"), QString("Zombie (Live in Paris)"));
+    }
+
+    void openedFiles()
+    {
+        Fixture fixture;
+        makeSong(fixture.root + "/Klid/a.mp3", {"-metadata", "title=Doma"});
+        fixture.scan();
+        const qint64 home = fixture.byPath("Klid/a.mp3")->id;
+        const QString outside = fixture.folder.filePath("jinde");
+        QVERIFY(QDir().mkpath(outside + "/CD 2"));
+        QVERIFY(QDir().mkpath(outside + "/CD 10"));
+        const QString guest = outside + "/100% #1 host.mp3";
+        QVERIFY(QFile::copy(fixture.root + "/Klid/a.mp3", guest));
+        for (const QString name : {"CD 10/1.mp3", "CD 2/10.mp3", "CD 2/9.mp3"}) {
+            QVERIFY(QFile::copy(guest, outside + u'/' + name));
+        }
+        QFile text(outside + "/obal.txt");
+        QVERIFY(text.open(QIODevice::WriteOnly));
+        text.write("no music");
+        text.close();
+        QVERIFY(QFile::copy(text.fileName(), outside + "/lies.mp3"));
+        QVERIFY(QFile::link(fixture.root, outside + "/odkaz"));
+
+        Library &library = *fixture.library;
+        const auto open = [&library](const QStringList &files) {
+            const QFuture<QList<qint64>> result = library.open(files);
+            return QTest::qWaitFor([&result] { return result.isFinished(); }, 10000) ? result.result() : QList<qint64>{0};
+        };
+        // A song of the library is itself, whichever way leads to it.
+        QCOMPARE(open({fixture.root + "/Klid/a.mp3", outside + "/odkaz/Klid/../Klid/a.mp3"}), (QList<qint64>{home, home}));
+        QVERIFY(library.guests().empty());
+        QCOMPARE(open({text.fileName(), outside + "/lies.mp3", outside + "/nothing.mp3"}), QList<qint64>());
+
+        QCOMPARE(open({guest}), QList<qint64>{-1});
+        QCOMPARE(open({outside}), (QList<qint64>{-1, -2, -3, -4})); // numbers in names count as numbers
+        QCOMPARE(library.track(-1)->title, QString("Doma"));
+        QCOMPARE(library.absolutePath(*library.track(-1)), guest);
+        QCOMPARE(library.track(-2)->path, outside + "/CD 2/9.mp3");
+        QCOMPARE(library.track(-3)->path, outside + "/CD 2/10.mp3");
+        QCOMPARE(library.track(-4)->path, outside + "/CD 10/1.mp3");
+        QVERIFY(!library.track(-5));
+
+        // It leaves no trace in the library, and its file can be edited like any other.
+        QStringList trouble;
+        fixture.database->onTrouble = [&trouble](const QString &reason) { trouble.append(reason); };
+        library.addPlay(-1, 1000, 3000, true);
+        library.setFavorite(-1, true);
+        setModified(guest, 1'500'000'000, 123'456'789);
+        const timespec before = modified(guest);
+        TagChanges changes;
+        changes.title = "Host";
+        QCOMPARE(edit(library, -1, changes), QString());
+        QCOMPARE(library.track(-1)->title, QString("Host"));
+        QCOMPARE(modified(guest).tv_sec, before.tv_sec);
+        QCOMPARE(modified(guest).tv_nsec, before.tv_nsec);
+        library.analyse(-1);
+        QTRY_VERIFY_WITH_TIMEOUT(library.track(-1)->analysis > 0, 10000);
+        QCOMPARE(library.count(), 1);
+        QCOMPARE(library.tracks().size(), std::size_t(1));
+        Statement plays = fixture.database->prepare("SELECT (SELECT COUNT(*) FROM plays) + (SELECT COUNT(*) FROM tracks)");
+        QVERIFY(plays.step());
+        QCOMPARE(plays.integer(0), 1);
+        QCOMPARE(trouble, QStringList());
+
+        // Even without the music folder.
+        QVERIFY(QDir().rename(fixture.root, fixture.root + "-away"));
+        fixture.scan();
+        QVERIFY(!library.isAvailable());
+        QVERIFY(library.isThere(*library.track(-1)));
+        QVERIFY(!library.isThere(*library.track(home)));
+    }
+
+    // What the menu entry promises to the desktop.
+    void everyPromisedTypeOpens()
+    {
+        QFile entry(QFINDTESTDATA("../data/puls.desktop.in"));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        static const QRegularExpression line("^MimeType=(.*)$", QRegularExpression::MultilineOption);
+        const QStringList promised = line.match(entry.readAll()).captured(1).split(u';', Qt::SkipEmptyParts);
+        QVERIFY(promised.size() > 5);
+        Fixture fixture;
+        const QMimeDatabase types;
+        QSet<QString> tried;
+        const QList<std::pair<QString, QStringList>> kinds{
+            {"mp3", {}}, {"m4a", {}}, {"m4b", {"-c:a", "aac", "-f", "ipod"}}, {"aac", {}}, {"flac", {}}, {"ogg", {"-c:a", "libvorbis"}}, {"opus", {}},
+            {"oga", {"-c:a", "flac"}}, {"wav", {}}, {"wv", {}}, {"aiff", {}}, {"mka", {}}};
+        for (const auto &[suffix, options] : kinds) {
+            const QString file = fixture.folder.filePath("a." + suffix);
+            makeSong(file, options);
+            const QMimeType type = types.mimeTypeForFile(file);
+            const QStringList names = QStringList{type.name()} + type.aliases() + type.allAncestors();
+            QVERIFY2(std::any_of(names.begin(), names.end(), [&](const QString &name) { return promised.contains(name); }), qPrintable(suffix + ": " + type.name()));
+            tried.unite(QSet<QString>(names.begin(), names.end()));
+            const QFuture<QList<qint64>> result = fixture.library->open({file});
+            QVERIFY(QTest::qWaitFor([&result] { return result.isFinished(); }, 10000));
+            QVERIFY2(result.result().size() == 1, qPrintable(suffix));
+            const int length = fixture.library->guests().back().duration;
+            QVERIFY2(std::abs(length - 3000) < 150, qPrintable(QString("%1: %2 ms").arg(suffix).arg(length)));
+        }
+        for (const QString &type : promised) {
+            QVERIFY2(tried.contains(types.mimeTypeForName(type).name()), qPrintable(type));
+        }
     }
 
     void tagsAndSearch()

@@ -183,6 +183,7 @@ Item {
                 icon: root.song.favorite ? "heart-filled" : "heart"
                 color: root.song.favorite ? Theme.accent : Theme.text
                 tip: root.song.favorite ? qsTr("Odebrat z oblíbených") : qsTr("Oblíbená")
+                visible: !root.song.guest
                 onClicked: Library.setFavorite(Player.trackId, !root.song.favorite)
             }
             IconButton {

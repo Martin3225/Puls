@@ -283,6 +283,30 @@ void App::enqueue(double track)
     notify(tr("Přidáno na konec fronty"));
 }
 
+void App::open(const QList<QUrl> &urls)
+{
+    QStringList files;
+    QStringList links;
+    for (const QUrl &url : urls) {
+        if (url.isLocalFile()) {
+            files.append(url.toLocalFile());
+        } else {
+            links.append(url.toString());
+        }
+    }
+    if (!links.isEmpty()) {
+        emit linksOpened(links.join(u'\n'));
+    }
+    if (!files.isEmpty()) {
+        services().library.open(files).then(this, [this](const QList<qint64> &songs) {
+            if (songs.isEmpty()) {
+                notify(tr("Není tu žádná hudba, kterou umím přehrát"));
+            }
+            services().player.playNow(songs);
+        });
+    }
+}
+
 void App::notify(const QString &text)
 {
     emit toast(text);

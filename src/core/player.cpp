@@ -147,6 +147,16 @@ void Player::playTracks(const QList<qint64> &tracks, int index)
     startEntry(*m_queue.current());
 }
 
+void Player::playNow(const QList<qint64> &tracks)
+{
+    m_starting = true;
+    const int row = m_queue.insertNext(tracks);
+    m_starting = false;
+    if (!tracks.isEmpty()) {
+        playRow(row);
+    }
+}
+
 void Player::playRow(int row)
 {
     if (const PlayQueue::Entry *entry = m_queue.entryAt(row)) {

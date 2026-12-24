@@ -230,7 +230,10 @@ Mpris::~Mpris()
 
 QDBusObjectPath Mpris::trackPath(qint64 track)
 {
-    return QDBusObjectPath(track == 0 ? QStringLiteral("/org/mpris/MediaPlayer2/TrackList/NoTrack") : QStringLiteral("/org/puls/track/%1").arg(track));
+    if (track == 0) {
+        return QDBusObjectPath(QStringLiteral("/org/mpris/MediaPlayer2/TrackList/NoTrack"));
+    }
+    return QDBusObjectPath(track < 0 ? QStringLiteral("/org/puls/guest/%1").arg(-track) : QStringLiteral("/org/puls/track/%1").arg(track));
 }
 
 void Mpris::updateMetadata()

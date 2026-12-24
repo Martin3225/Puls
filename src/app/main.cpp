@@ -7,10 +7,12 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDir>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QSocketNotifier>
 #include <QTimer>
+#include <QUrl>
 
 extern "C" {
 #include <libavutil/log.h>
@@ -37,10 +39,10 @@ void requestQuit(int)
 }
 
 // What somebody has started Puls with, now or while it was already running: a command from the
-// menu of the icon, or links to download.
-void obey(Puls::Services &services, const QStringList &arguments, bool running)
+// menu of the icon, music to play or links to download.
+void obey(Puls::Services &services, const QStringList &arguments, const QString &folder, bool running)
 {
-    QStringList links;
+    QList<QUrl> urls;
     bool command = false;
     for (const QString &argument : arguments.mid(1)) {
         if (argument == u"--toggle") {
@@ -53,12 +55,10 @@ void obey(Puls::Services &services, const QStringList &arguments, bool running)
             services.player.previous();
             command = true;
         } else {
-            links.append(argument);
+            urls.append(QUrl::fromUserInput(argument, folder));
         }
     }
-    if (!links.isEmpty()) {
-        emit services.app.linksDropped(links.join(u'\n'));
-    }
+    services.app.open(urls);
     if (running && !command) {
         services.app.raise();
     }
@@ -138,8 +138,8 @@ int main(int argc, char **argv)
     QObject::connect(&services.phoneSync, &Puls::PhoneSync::stateChanged, &application, update);
 
     QObject::connect(&instance, &KDBusService::activateRequested, &application,
-                     [&services](const QStringList &arguments, const QString &) { obey(services, arguments, true); });
-    obey(services, QGuiApplication::arguments(), false);
+                     [&services](const QStringList &arguments, const QString &folder) { obey(services, arguments, folder, true); });
+    obey(services, QGuiApplication::arguments(), QDir::currentPath(), false);
 
     const int code = QGuiApplication::exec();
     sleep.set(false);

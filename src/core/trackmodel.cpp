@@ -96,6 +96,7 @@ QVariantMap describeTrack(const Track &track, const QString &absolutePath)
 {
     return {
         {"trackId", track.id},
+        {"guest", track.isGuest()},
         {"title", track.shownTitle()},
         {"artist", track.artist},
         {"shownArtist", track.shownArtist()},

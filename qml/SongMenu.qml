@@ -8,6 +8,7 @@ DropMenu {
 
     property double trackId: 0
     property var song: ({})
+    readonly property bool guest: song.guest ?? false // what belongs to the library makes no sense for it
     readonly property list<string> moodNames: [qsTr("Klidná"), qsTr("Veselá"), qsTr("Smutná"), qsTr("Energická"), qsTr("Epická"),
         qsTr("Temná"), qsTr("Nostalgická"), qsTr("Na soustředění"), qsTr("Na cvičení")]
 
@@ -55,15 +56,19 @@ DropMenu {
         iconName: "mix"
         onTriggered: root.similarRequested(root.trackId)
     }
-    DropMenu.Line {}
+    DropMenu.Line {
+        visible: !root.guest
+    }
     MenuEntry {
+        visible: !root.guest
         text: root.song.favorite ? qsTr("Odebrat z oblíbených") : qsTr("Přidat k oblíbeným")
         iconName: root.song.favorite ? "heart-filled" : "heart"
         onTriggered: Library.setFavorite(root.trackId, !root.song.favorite)
     }
     MenuItem {
+        visible: !root.guest
         implicitWidth: 270
-        implicitHeight: 38
+        implicitHeight: visible ? 38 : 0
         padding: 0
         background: null
         contentItem: Item {
@@ -80,6 +85,7 @@ DropMenu {
     }
     DropMenu {
         title: qsTr("Nálada")
+        enabled: !root.guest
 
         Repeater {
             model: root.moodNames
@@ -128,13 +134,13 @@ DropMenu {
     MenuEntry {
         text: qsTr("Všechno od: %1").arg(root.song.shownArtist ?? "")
         iconName: "artist"
-        visible: !!root.song.shownArtist
+        visible: !!root.song.shownArtist && !root.guest
         onTriggered: root.artistRequested(root.song.shownArtist)
     }
     MenuEntry {
         text: qsTr("Celá složka: %1").arg((root.song.folder ?? "").split("/").pop())
         iconName: "grid"
-        visible: !!root.song.folder
+        visible: !!root.song.folder && !root.guest
         onTriggered: root.folderRequested(root.song.folder)
     }
 }

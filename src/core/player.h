@@ -48,6 +48,8 @@ public:
     Q_INVOKABLE double position() const { return m_engine->position(); }
 
     Q_INVOKABLE void playTracks(const QList<qint64> &tracks, int index);
+    // Plays them at once; the rest of the queue comes after them.
+    void playNow(const QList<qint64> &tracks);
     Q_INVOKABLE void playRow(int row);
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void play();

@@ -5,6 +5,7 @@
 #include "sync.h"
 #include "tagio.h"
 
+#include <QCollator>
 #include <QDateTime>
 #include <QDirIterator>
 #include <QFile>
@@ -179,6 +180,10 @@ void Library::choose(const QString &root)
 
 Track *Library::find(qint64 id)
 {
+    if (id < 0) {
+        const auto place = static_cast<std::size_t>(-id - 1);
+        return place < m_guests.size() ? &m_guests[place] : nullptr;
+    }
     const auto found = m_index.constFind(id);
     return found == m_index.constEnd() ? nullptr : &m_tracks[*found];
 }
@@ -462,6 +467,91 @@ void Library::applyScan(const ScanResult &result)
     }
 }
 
+// --- opened files ---------------------------------------------------------------------------
+
+QFuture<QList<qint64>> Library::open(const QStringList &files)
+{
+    QHash<QString, qint64> known;
+    for (const Track &track : m_tracks) {
+        if (isThere(track)) {
+            known.insert(track.path, track.id);
+        }
+    }
+    return QtConcurrent::run(&Library::readOpened, files, m_root, known).then(this, [this](const std::vector<Track> &opened) { return welcome(opened); });
+}
+
+std::vector<Track> Library::readOpened(const QStringList &files, const QString &root, const QHash<QString, qint64> &known)
+{
+    QStringList wanted;
+    for (const QString &file : files) {
+        if (!QFileInfo(file).isDir()) {
+            wanted.append(file);
+            continue;
+        }
+        QStringList inside;
+        QDirIterator iterator(file, QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
+        while (iterator.hasNext()) {
+            if (const QString path = iterator.next(); isAudioFile(path)) {
+                inside.append(path);
+            }
+        }
+        QCollator order; // 2 before 10
+        order.setNumericMode(true);
+        std::sort(inside.begin(), inside.end(), [&order](const QString &a, const QString &b) {
+            const int folders = order.compare(a.section(u'/', 0, -2), b.section(u'/', 0, -2));
+            return folders != 0 ? folders < 0 : order.compare(a, b) < 0;
+        });
+        wanted.append(inside);
+    }
+
+    // A link may lead to the library as well as out of it.
+    const QString realRoot = QFileInfo(root).canonicalFilePath();
+    const auto knownAs = [&known](const QString &path, const QString &folder) {
+        return path.startsWith(folder + u'/') ? known.value(path.mid(folder.size() + 1)) : 0;
+    };
+    std::vector<Track> tracks;
+    for (const QString &file : wanted) {
+        const QFileInfo info(file);
+        if (!info.isFile()) {
+            continue;
+        }
+        Track track;
+        track.path = QDir::cleanPath(info.absoluteFilePath());
+        track.id = knownAs(track.path, root);
+        if (track.id == 0) {
+            track.id = knownAs(info.canonicalFilePath(), realRoot);
+        }
+        tracks.push_back(std::move(track));
+    }
+    QtConcurrent::blockingMap(tracks, [](Track &track) {
+        if (track.id == 0 && (!statFile(track.path, track.size, track.mtime) || !readTags(track.path, track) || track.duration <= 0)) {
+            track.size = -1; // no music, whatever its name says
+        }
+    });
+    std::erase_if(tracks, [](const Track &track) { return track.size < 0; });
+    return tracks;
+}
+
+QList<qint64> Library::welcome(const std::vector<Track> &opened)
+{
+    QList<qint64> ids;
+    for (Track track : opened) {
+        if (track.id == 0) {
+            const auto before = std::find_if(m_guests.begin(), m_guests.end(), [&track](const Track &guest) { return guest.path == track.path; });
+            track.id = -(before - m_guests.begin()) - 1;
+            if (before == m_guests.end()) {
+                m_guests.push_back(track);
+            } else if (before->size != track.size || before->mtime != track.mtime) {
+                *before = track;
+                emit trackChanged(track.id);
+            }
+        }
+        ids.append(track.id);
+    }
+    emit guestsChanged();
+    return ids;
+}
+
 // --- sound analysis -------------------------------------------------------------------------
 
 int Library::unanalysed() const
@@ -474,7 +564,7 @@ int Library::unanalysed() const
 void Library::analyse(qint64 id)
 {
     const Track *wanted = track(id);
-    if (!wanted || wanted->missing || !m_available || wanted->analysis == kAnalysisVersion || m_analysisRunning.contains(id)) {
+    if (!wanted || !isThere(*wanted) || wanted->analysis == kAnalysisVersion || m_analysisRunning.contains(id)) {
         return;
     }
     if (m_analysisQueue.removeAll(id) == 0) {
@@ -659,7 +749,7 @@ void Library::setMoods(qint64 id, const QStringList &moods)
 void Library::addPlay(qint64 id, qint64 startedMs, qint64 heardMs, bool complete)
 {
     Track *track = find(id);
-    if (!track) {
+    if (!track || track->isGuest()) {
         return;
     }
     m_database.attempt([&] {

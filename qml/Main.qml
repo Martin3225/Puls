@@ -284,14 +284,47 @@ Window {
     Connections {
         target: App
 
-        function onLinksDropped(text) {
+        function onLinksOpened(text) {
             window.download(text);
         }
     }
     DropArea {
+        id: dropArea
+
+        // Only ever a copy: after a move the other program might delete the file.
+        function take(drag: DragEvent) {
+            if (drag.hasUrls || drag.hasText)
+                drag.accept(Qt.CopyAction);
+            else
+                drag.accepted = false;
+        }
+
         anchors.fill: parent
-        onEntered: drag => drag.accepted = drag.hasUrls || drag.hasText
-        onDropped: drop => window.download(drop.hasUrls ? drop.urls.join("\n") : drop.text)
+        onEntered: drag => take(drag)
+        onPositionChanged: drag => take(drag)
+        onDropped: drop => {
+            take(drop);
+            if (drop.hasUrls)
+                App.open(drop.urls);
+            else
+                window.download(drop.text);
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.corner
+            color: Qt.alpha(Theme.accent, 0.08)
+            border.color: Theme.accent
+            border.width: 2
+            opacity: dropArea.containsDrag ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.normal
+                }
+            }
+        }
     }
     Shortcut {
         sequence: "Ctrl+E"

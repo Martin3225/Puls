@@ -11,11 +11,13 @@
 #include <QClipboard>
 #include <QDBusConnection>
 #include <QDir>
+#include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QMutex>
 #include <QOpenGLContext>
 #include <QProcess>
@@ -991,6 +993,62 @@ private slots:
         m_services->settings.setColours(2);
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(300);
+    }
+
+    void musicFromOutside()
+    {
+        play();
+        QTemporaryDir folder;
+        const Track &known = m_services->library.tracks().front();
+        const QString file = folder.filePath("Cizí 100% #1.") + known.path.section(u'.', -1);
+        QVERIFY(QFile::copy(m_services->library.absolutePath(known), file));
+        const int songs = m_services->queue.count();
+        const qint64 next = m_services->queue.nextTrack();
+        const auto drop = [this](const QList<QUrl> &urls) {
+            QMimeData data;
+            data.setUrls(urls);
+            // Other programs offer to move a file, too; then they may delete theirs.
+            const QPointF place(300, 300);
+            QDragEnterEvent enter(place, Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(m_window, &enter);
+            QVERIFY(enter.isAccepted());
+            QCOMPARE(enter.dropAction(), Qt::CopyAction);
+            QDragMoveEvent move(place + QPointF(5, 5), Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(m_window, &move);
+            QVERIFY(move.isAccepted());
+            QCOMPARE(move.dropAction(), Qt::CopyAction);
+            picture("45-drop");
+            QDropEvent dropped(place, Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
+            QCoreApplication::sendEvent(m_window, &dropped);
+            QVERIFY(dropped.isAccepted());
+            QCOMPARE(dropped.dropAction(), Qt::CopyAction);
+        };
+        drop({QUrl::fromLocalFile(file)});
+        QTRY_VERIFY(m_services->player.trackId() < 0);
+        QVERIFY(m_services->player.isPlaying());
+        QCOMPARE(m_services->queue.count(), songs + 1);
+        QCOMPARE(m_services->queue.nextTrack(), next);
+        QTRY_VERIFY(m_services->player.position() > 0.2);
+        QVERIFY(!find("Oblíbená"));
+        QVERIFY(click("Další možnosti"));
+        QTest::qWait(300);
+        picture("46-guest-menu");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(300);
+
+        // A song of the library stays a song of the library.
+        drop({QUrl::fromLocalFile(m_services->library.absolutePath(known))});
+        QTRY_COMPARE(m_services->player.trackId(), known.id);
+        QTRY_VERIFY(find("Oblíbená") || find("Odebrat z oblíbených"));
+
+        QSignalSpy toast(&m_services->app, &App::toast);
+        drop({QUrl::fromLocalFile(folder.path() + "/nic.txt")});
+        QTRY_COMPARE(toast.size(), 1);
+        QCOMPARE(m_services->player.trackId(), known.id);
+        QSignalSpy links(&m_services->app, &App::linksOpened);
+        drop({QUrl("smb://server/song.mp3")});
+        QCOMPARE(links.size(), 1);
+        QCOMPARE(toast.size(), 2);
     }
 
     void stillBackdrop()

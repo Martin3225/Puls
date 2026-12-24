@@ -6,7 +6,9 @@ Menu {
 
     padding: 6
     margins: 8
-    delegate: MenuEntry {}
+    delegate: MenuEntry {
+        visible: subMenu?.enabled ?? true
+    }
     background: Rectangle {
         implicitWidth: 282
         color: Theme.popup
