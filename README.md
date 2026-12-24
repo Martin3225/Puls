@@ -54,15 +54,7 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 ## Under the hood
 
-```mermaid
-flowchart LR
-    file["Music file"] --> ffmpeg["FFmpeg<br>decoding thread"]
-    ffmpeg --> ring["Lock-free<br>ring buffer"]
-    ring --> mixer["Mixer<br>crossfade"]
-    mixer --> effects["Equalizer,<br>effects, limiter"]
-    effects --> pipewire[PipeWire]
-    effects -.-> fft[FFT] -.-> shaders["GLSL shaders"]
-```
+<img src="docs/images/sound.svg" width="860" alt="The way of the sound: music file, FFmpeg in a decoding thread, lock-free ring buffer, mixer with the crossfade, equalizer and effects, PipeWire. The effects also feed the spectrum that the shaders draw.">
 
 - **Nothing is drawn when nobody looks.** With the window hidden or the music paused, the visualisation stops completely.
 - **Your files are safe.** Tags are written to a copy, which replaces the song only after its sound proves identical.
@@ -73,13 +65,13 @@ flowchart LR
 Developed on Arch Linux with KDE Plasma. It needs Qt 6.8 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-shadertools qt6-svg mpvqt kwindowsystem kdbusaddons kwayland ffmpeg pipewire taglib sqlite
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-tools mpvqt kwindowsystem kdbusaddons kwayland ffmpeg pipewire taglib sqlite
 git clone https://github.com/Martin3225/Puls.git && Puls/scripts/install.sh
 ```
 
 The script installs only for you, into `~/.local`. Downloads and videos also need `yt-dlp` and `deno`, phone sync needs `rsync` and KDE Connect.
 
-The interface is in Czech for now, and so is the [detailed manual](docs/navod.md) with all the shortcuts.
+Puls speaks English and Czech, whichever your system does, or as you choose in Settings. The [manual](docs/manual.md) has all the shortcuts and details, [also in Czech](docs/navod.md).
 
 ## How it was made
 
