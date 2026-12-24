@@ -45,7 +45,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+V | stáhnout odkaz ze schránky |
 | Ctrl+E | upravit metadata |
 | Ctrl+F | hledat |
-| Ctrl+↑, Ctrl+↓ | hlasitost |
+| Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
 | F, V, F11 | vizualizace, video, celá obrazovka |
 | Esc | zpět |
 | Ctrl+, | nastavení |
@@ -70,7 +70,7 @@ C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Vide
 | `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
 | `src/app` | propojení s oknem a s ostatními programy |
 | `qml`, `shaders` | vzhled |
-| `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce |
+| `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce, s knihovnou `libei` i skutečnou myší |
 
 ```bash
 cmake -B build -G Ninja
