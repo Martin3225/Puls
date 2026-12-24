@@ -56,6 +56,7 @@ Services::Services()
           },
           createOutput(),
           [](const std::string &path, double start, std::string &error) { return FfmpegSource::open(path, start, error); })
+    , sound(settings, player, nullptr)
     , covers(Paths::cache() + QStringLiteral("/covers"))
     , artwork(covers, library, player, nullptr)
     , app(nullptr)

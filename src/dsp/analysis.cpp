@@ -3,6 +3,7 @@
 #include "audio/ffmpegsource.h"
 #include "audio/framering.h"
 #include "fft.h"
+#include "kweighting.h"
 
 #include <algorithm>
 #include <array>
@@ -14,33 +15,6 @@ namespace Puls
 {
 namespace
 {
-
-// K-weighting filter of BS.1770 for 48 kHz.
-class KWeighting
-{
-public:
-    double process(double input)
-    {
-        const double shelf = 1.53512485958697 * input + m_a1;
-        m_a1 = -2.69169618940638 * input + 1.69065929318241 * shelf + m_a2;
-        m_a2 = 1.19839281085285 * input - 0.73248077421585 * shelf;
-        const double out = shelf + m_b1;
-        m_b1 = -2.0 * shelf + 1.99004745483398 * out + m_b2;
-        m_b2 = shelf - 0.99007225036621 * out;
-        return out;
-    }
-
-private:
-    double m_a1 = 0.0;
-    double m_a2 = 0.0;
-    double m_b1 = 0.0;
-    double m_b2 = 0.0;
-};
-
-double toLufs(double power)
-{
-    return power > 0.0 ? -0.691 + 10.0 * std::log10(power) : -200.0;
-}
 
 // 400 ms blocks every 100 ms, quiet ones left out twice as the standard says.
 double integratedLoudness(const std::vector<double> &tenths)

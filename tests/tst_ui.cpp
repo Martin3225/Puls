@@ -488,6 +488,78 @@ private slots:
         m_services->settings.setVolume(1.0);
     }
 
+    void equalizer()
+    {
+        play();
+        Settings &settings = m_services->settings;
+        const SoundSettings &sound = m_services->sound;
+        const auto named = [this](const char *name) { return find(QString::fromUtf8(name), {"name"}, m_window->contentItem()); };
+        const auto press = [this](const QQuickItem *item) {
+            QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(item));
+            QTest::qWait(150);
+        };
+        QVERIFY(!sound.isActive()); // nobody has asked for it yet
+        QVERIFY(click("Ekvalizér a efekty (E)"));
+        QTest::qWait(300);
+        QVERIFY(named("Ekvalizér"));
+        QVERIFY(!named("62 Hz")->isEnabled());
+        press(named("Ekvalizér"));
+        QVERIFY(settings.equalizer());
+        QVERIFY(click("Rovný"));
+        QTest::qWait(200);
+        QVERIFY(click("BASS+ (Peace)"));
+        QTest::qWait(300);
+        QCOMPARE(sound.profile(), QString("peace-bass"));
+        QVERIFY(sound.isActive() && !sound.isChanged());
+        picture("70-equalizer");
+
+        QQuickItem *slider = named("151 Hz");
+        QVERIFY(slider);
+        const QPoint middle = centre(slider);
+        QTest::mousePress(m_window, Qt::LeftButton, {}, middle);
+        QTest::mouseMove(m_window, middle - QPoint(0, 40));
+        QCOMPARE(slider, named("151 Hz")); // still the same one, or the drag would end
+        QTest::mouseMove(m_window, middle - QPoint(0, 400));
+        QTest::mouseRelease(m_window, Qt::LeftButton, {}, middle - QPoint(0, 400));
+        QCOMPARE(sound.gains()[1], sound.mostGain());
+        turnWheel(-120, middle);
+        QCOMPARE(sound.gains()[1], sound.mostGain() - 0.5);
+        QVERIFY(sound.isChanged());
+        QTest::qWait(100);
+        picture("71-equalizer-changed");
+        QVERIFY(click("Název profilu"));
+        for (const char letter : {'e', 'f', 'v'}) { // letters that are shortcuts elsewhere
+            QTest::keyClick(m_window, letter);
+        }
+        QCOMPARE(typed(), QString("efv"));
+        QVERIFY(click("Uložit profil"));
+        QVERIFY(sound.isOwn() && !sound.isChanged());
+        QCOMPARE(sound.profileName(), QString("efv"));
+        QVERIFY(click("Smazat profil"));
+        QTest::qWait(300);
+        QVERIFY(click("Smazat"));
+        QTest::qWait(300);
+        QCOMPARE(sound.profile(), QString("flat"));
+
+        press(named("Noční poslech"));
+        QVERIFY(settings.night());
+        const QSize before = m_window->size();
+        m_window->resize(380, 520);
+        QTest::qWait(500);
+        picture("72-equalizer-narrow");
+        m_window->resize(before);
+        QTest::qWait(500);
+        settings.setNight(false);
+        settings.setEqualizer(false);
+        QVERIFY(!sound.isActive());
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!named("Noční poslech"));
+        QTest::keyClick(m_window, Qt::Key_E);
+        QTRY_VERIFY(named("Noční poslech"));
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!named("Noční poslech"));
+    }
+
     // Fingers move the list by exactly as much as they move themselves.
     void touchpad()
     {

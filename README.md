@@ -19,6 +19,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 ## Co umí
 
 - **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
+- **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou vedle hlasitosti nebo v nastavení. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
 - **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se při rolování dolů schová a při rolování nahoru vrátí, přepnutí na seznam nebo obaly je vedle něj v nabídce řazení.
 - **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
 - **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
@@ -32,6 +33,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 - Přehrávač soubory sám nepřejmenovává ani nepřesouvá. Jen synchronizace zopakuje na druhé straně přesun, který uděláš ty.
 - Metadata se zapisují do kopie. Ta nahradí původní soubor, až když se ověří, že je v ní zvuk do posledního bajtu stejný.
 - Co synchronizace v počítači nahradí nebo na tvoje přání smaže, to jde do koše. Telefon koš nemá, proto se před mazáním v něm vždycky ptá.
+- S vypnutým ekvalizérem a efekty se na zvuku nemění ani bit. Se zapnutými nic nelupne a výstup nikdy nepřekročí plný rozsah.
 - Když okno není vidět nebo hudba nehraje, nic se nekreslí a nepočítá. V KDE to platí i pro okno schované pod jiným, třeba pod hrou přes celou obrazovku; přehrávač k tomu ale musí být nainstalovaný.
 
 ## Klávesy
@@ -46,6 +48,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+E | upravit metadata |
 | Ctrl+F | hledat |
 | Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
+| E | ekvalizér a efekty |
 | F, V, F11 | vizualizace, video, celá obrazovka |
 | Esc | zpět |
 | Ctrl+, | nastavení |
@@ -66,7 +69,7 @@ C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Vide
 | Složka | Obsah |
 | --- | --- |
 | `src/audio` | dekódování, prolínání, výstup |
-| `src/dsp` | hlasitost, tempo, spektrum |
+| `src/dsp` | ekvalizér, efekty, hlasitost, tempo, spektrum |
 | `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
 | `src/app` | propojení s oknem a s ostatními programy |
 | `qml`, `shaders` | vzhled |

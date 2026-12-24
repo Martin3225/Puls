@@ -6,6 +6,8 @@ import Puls
 ScrollPage {
     id: root
 
+    signal soundRequested
+
     FolderDialog {
         id: folderDialog
 
@@ -48,6 +50,21 @@ ScrollPage {
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.levelling
                 onToggled: checked => Settings.levelling = checked
+            }
+        }
+        SettingRow {
+            title: qsTr("Ekvalizér")
+            note: Settings.equalizer ? qsTr("Profil %1, hudba hraje stejně nahlas jako bez něj").arg(SoundSettings.profileName) : qsTr("Vypnutý")
+
+            PillButton {
+                text: qsTr("Upravit zvuk")
+                onClicked: root.soundRequested()
+            }
+            Toggle {
+                name: qsTr("Zapnout ekvalizér")
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Settings.equalizer
+                onToggled: checked => Settings.equalizer = checked
             }
         }
     }
@@ -175,7 +192,7 @@ ScrollPage {
             Repeater {
                 model: [[qsTr("Mezerník"), qsTr("Přehrát nebo pozastavit")], ["Ctrl + →  ←", qsTr("Další a předchozí skladba")], ["→  ←", qsTr("Posun o 5 sekund")],
                     ["Ctrl + ↑  ↓", qsTr("Hlasitost")], ["Ctrl + Shift + C", qsTr("Zkopírovat odkaz na YouTube")], ["Ctrl + V", qsTr("Stáhnout odkaz ze schránky")],
-                    ["Ctrl + E", qsTr("Upravit metadata")], ["Ctrl + F", qsTr("Hledat")], ["F", qsTr("Vizualizace")], ["V", qsTr("Video k písničce")],
+                    ["Ctrl + E", qsTr("Upravit metadata")], ["Ctrl + F", qsTr("Hledat")], ["F", qsTr("Vizualizace")], ["E", qsTr("Ekvalizér a efekty")], ["V", qsTr("Video k písničce")],
                     ["F11", qsTr("Celá obrazovka")], ["Ctrl + Q", qsTr("Ukončit")]]
 
                 RowLayout {

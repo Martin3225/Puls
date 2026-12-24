@@ -9,6 +9,12 @@ Settings *Settings::create(QQmlEngine *, QJSEngine *)
     return &services().settings;
 }
 
+SoundSettings *SoundSettings::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(&services().sound, QJSEngine::CppOwnership);
+    return &services().sound;
+}
+
 Visualizer *Visualizer::create(QQmlEngine *, QJSEngine *)
 {
     QJSEngine::setObjectOwnership(&services().visualizer, QJSEngine::CppOwnership);

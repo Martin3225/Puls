@@ -58,6 +58,7 @@ Item {
     ]
 
     signal recapRequested(int period, string day)
+    signal soundRequested
 
     function show(name: string) {
         page = name;
@@ -166,7 +167,9 @@ Item {
     }
     Component {
         id: settingsPage
-        SettingsPage {}
+        SettingsPage {
+            onSoundRequested: root.soundRequested()
+        }
     }
 
     // Pages are made when first needed and then kept, so going back to one is instant.

@@ -104,6 +104,7 @@ Window {
         menu: songMenu
         showWindowButtons: window.folded
         onRecapRequested: (period, day) => recap.show(period, day)
+        onSoundRequested: soundDialog.open()
         visible: !stage.covers && (!window.folded || !window.playerOpen || player.y > 0)
     }
     Rectangle {
@@ -163,6 +164,7 @@ Window {
             onEditRequested: track => editor.edit(track)
             onStageRequested: video => stage.show(video)
             onVideoToggled: window.toggleVideo()
+            onSoundRequested: soundDialog.open()
         }
     }
     Stage {
@@ -228,6 +230,9 @@ Window {
     }
     TagEditor {
         id: editor
+    }
+    SoundDialog {
+        id: soundDialog
     }
     Toasts {
         anchors.fill: parent
@@ -298,6 +303,10 @@ Window {
     Shortcut {
         sequence: "F"
         onActivated: stage.open ? stage.close() : stage.show(false)
+    }
+    Shortcut {
+        sequence: "E"
+        onActivated: soundDialog.visible ? soundDialog.close() : soundDialog.open()
     }
     Shortcut {
         sequence: "V"

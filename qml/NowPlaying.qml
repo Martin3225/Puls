@@ -21,6 +21,7 @@ Item {
     signal editRequested(double track)
     signal stageRequested(bool video)
     signal videoToggled
+    signal soundRequested
 
     function refresh() {
         song = App.details(Player.trackId);
@@ -319,6 +320,13 @@ Item {
             spacing: 4
 
             VolumeButton {}
+            IconButton {
+                icon: "equalizer"
+                checked: SoundSettings.active
+                color: checked ? Theme.accent : Theme.text
+                tip: qsTr("Ekvalizér a efekty (E)")
+                onClicked: root.soundRequested()
+            }
             Item {
                 id: upNext
 

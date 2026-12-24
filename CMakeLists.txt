@@ -32,6 +32,8 @@ add_library(puls-audio STATIC
     src/audio/ffmpegsource.cpp
     src/audio/mixer.cpp
     src/audio/pipewireoutput.cpp
+    src/dsp/effects.cpp
+    src/dsp/equalizer.cpp
 )
 target_include_directories(puls-audio PUBLIC src)
 target_link_libraries(puls-audio PUBLIC PkgConfig::FFMPEG PkgConfig::PIPEWIRE)
@@ -78,6 +80,8 @@ qt_add_qml_module(puls-app
         src/app/services.cpp src/app/services.h
         src/app/settings.cpp src/app/settings.h
         src/app/songlist.cpp src/app/songlist.h
+        src/app/soundprofiles.cpp src/app/soundprofiles.h
+        src/app/soundsettings.cpp src/app/soundsettings.h
         src/app/downloads.cpp src/app/downloads.h
         src/app/listening.cpp src/app/listening.h
         src/app/mixlist.cpp src/app/mixlist.h
@@ -128,6 +132,7 @@ puls_test(tst_library puls-core)
 puls_test(tst_mixes puls-core)
 puls_test(tst_downloads puls-app)
 puls_test(tst_sync puls-app)
+puls_test(tst_sound puls-app)
 
 add_executable(tst_ui tests/tst_ui.cpp)
 set_target_properties(tst_ui PROPERTIES AUTOMOC ON)

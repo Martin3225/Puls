@@ -81,6 +81,9 @@ public:
     void setPath(std::uint64_t playback, const std::string &path);
     void setVolume(float linear) { m_mixer.setVolume(linear); }
     void setCrossfade(double seconds);
+    void setSound(const Sound &sound) { m_mixer.setSound(sound); }
+    // By how much the equalizer and the effects turn the music down to keep it as loud as it was.
+    float loudnessCorrection() const { return m_mixer.effects().correction(); }
     void setTitle(const std::string &title) { m_output->setTitle(title); }
     bool reviveOutput();
 

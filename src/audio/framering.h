@@ -101,4 +101,35 @@ private:
     alignas(64) std::atomic<std::size_t> m_read{0};
 };
 
+// Hands the newest value from one thread to another. Neither ever waits, and what nobody has
+// collected in time is simply replaced.
+template<typename T>
+class Mailbox
+{
+public:
+    void put(const T &value)
+    {
+        m_slots[m_back] = value;
+        m_back = m_middle.exchange(m_back | kFresh, std::memory_order_acq_rel) & ~kFresh;
+    }
+
+    // The newest value, valid until the next call, or nothing when it has been collected before.
+    const T *take()
+    {
+        if ((m_middle.load(std::memory_order_relaxed) & kFresh) == 0) {
+            return nullptr;
+        }
+        m_front = m_middle.exchange(m_front, std::memory_order_acq_rel) & ~kFresh;
+        return &m_slots[m_front];
+    }
+
+private:
+    static constexpr unsigned kFresh = 4;
+
+    T m_slots[3]{};
+    unsigned m_back = 0;
+    std::atomic<unsigned> m_middle{1};
+    unsigned m_front = 2;
+};
+
 } // namespace Puls

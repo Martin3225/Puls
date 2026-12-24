@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 class QJSEngine;
@@ -46,6 +47,14 @@ class Settings : public QObject
     PULS_SETTING(double, volume, setVolume, 1.0)
     PULS_SETTING(double, crossfade, setCrossfade, 4.0)
     PULS_SETTING(bool, levelling, setLevelling, true)
+    PULS_SETTING(bool, equalizer, setEqualizer, false)
+    PULS_SETTING(QString, equalizerProfile, setEqualizerProfile, QString())
+    PULS_SETTING(QStringList, equalizerGains, setEqualizerGains, QStringList()) // only when they differ from the profile
+    PULS_SETTING(QString, equalizerProfiles, setEqualizerProfiles, QString()) // the user's own ones as JSON
+    PULS_SETTING(double, stereoWidth, setStereoWidth, 1.0)
+    PULS_SETTING(double, room, setRoom, 0.0)
+    PULS_SETTING(bool, headphones, setHeadphones, false)
+    PULS_SETTING(bool, night, setNight, false)
     PULS_SETTING(bool, grid, setGrid, true)
     PULS_SETTING(int, sort, setSort, 0)
     PULS_SETTING(bool, ascending, setAscending, false)

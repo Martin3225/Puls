@@ -12,6 +12,8 @@ namespace
 constexpr float kHalfPi = std::numbers::pi_v<float> / 2.0F;
 constexpr float kPauseStep = 1.0F / (0.08F * kSampleRate);
 constexpr float kGainStep = 0.5F / kSampleRate; // loudness corrections glide, never jump
+constexpr float kLimiterRelease = 0.99985F; // a seventh of a second
+constexpr float kSlowRelease = 0.999993F; // three seconds
 constexpr int kIdleAfterFrames = kSampleRate / 2;
 constexpr int kShortestFade = kSampleRate / 100;
 
@@ -152,6 +154,7 @@ void Mixer::execute(const Command &command)
         if (m_pauseGain <= 0.0F) {
             // Leaving a pause by picking another song: the paused one must not blip.
             releaseEverything();
+            m_effects.reset();
             m_pauseGain = 1.0F;
         }
         m_pauseWanted = false;
@@ -371,36 +374,38 @@ void Mixer::mixVoices(float *out, int frames)
 
 void Mixer::applyMaster(float *out, int frames)
 {
-    // Two loud songs can add up above full scale; this keeps the sum from clipping.
-    constexpr float kLimiterRelease = 0.99985F;
-    for (int i = 0; i < frames; ++i) {
-        float &left = out[2 * i];
-        float &right = out[2 * i + 1];
-        m_limiter = std::max({m_limiter * kLimiterRelease, std::abs(left), std::abs(right)});
-        if (m_limiter > 1.0F) {
-            left /= m_limiter;
-            right /= m_limiter;
-        }
-    }
-
+    m_effects.process(out, frames);
     if (m_tap.isEnabled()) {
         m_tap.write(out, frames);
     }
 
     const float volume = m_volumeTarget.load(std::memory_order_relaxed);
     const float pauseTarget = m_pauseWanted ? 0.0F : 1.0F;
-    if (volume == 1.0F && m_volume == 1.0F && m_pauseGain == 1.0F && pauseTarget == 1.0F) {
-        return;
-    }
-    for (int i = 0; i < frames; ++i) {
-        m_volume += (volume - m_volume) * 0.002F;
-        if (std::abs(volume - m_volume) < 1.0e-4F) { // any closer and the steps would vanish in rounding
-            m_volume = volume;
+    if (volume != 1.0F || m_volume != 1.0F || m_pauseGain != 1.0F || pauseTarget != 1.0F) {
+        for (int i = 0; i < frames; ++i) {
+            m_volume += (volume - m_volume) * 0.002F;
+            if (std::abs(volume - m_volume) < 1.0e-4F) { // any closer and the steps would vanish in rounding
+                m_volume = volume;
+            }
+            m_pauseGain = std::clamp(pauseTarget, m_pauseGain - kPauseStep, m_pauseGain + kPauseStep);
+            const float gain = m_volume * m_pauseGain;
+            out[2 * i] *= gain;
+            out[2 * i + 1] *= gain;
         }
-        m_pauseGain = std::clamp(pauseTarget, m_pauseGain - kPauseStep, m_pauseGain + kPauseStep);
-        const float gain = m_volume * m_pauseGain;
-        out[2 * i] *= gain;
-        out[2 * i + 1] *= gain;
+    }
+
+    // Two loud songs or a raised bass can add up above full scale; this keeps the sum from clipping.
+    // It comes last, so whoever does not listen at full volume has room to spare. With the equalizer
+    // it could have work at every beat, and then it has to be slow, or the music would pump.
+    const float release = m_effects.isActive() ? kSlowRelease : kLimiterRelease;
+    for (int i = 0; i < frames; ++i) {
+        float &left = out[2 * i];
+        float &right = out[2 * i + 1];
+        m_limiter = std::max({m_limiter * release, std::abs(left), std::abs(right)});
+        if (m_limiter > 1.0F) {
+            left /= m_limiter;
+            right /= m_limiter;
+        }
     }
 }
 
@@ -439,7 +444,7 @@ bool Mixer::render(float *out, int frames)
     }
     applyMaster(out, frames);
 
-    if (isEmpty() && !m_pending.deck) {
+    if (isEmpty() && !m_pending.deck && !m_effects.isRinging()) {
         m_idleFrames = std::min(m_idleFrames + frames, 2 * kIdleAfterFrames);
         if (m_idleFrames >= kIdleAfterFrames && !m_idleReported) {
             m_idleReported = true;

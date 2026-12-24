@@ -10,6 +10,7 @@
 #include "mixlist.h"
 #include "phonesync.h"
 #include "settings.h"
+#include "soundsettings.h"
 #include "videolinks.h"
 #include "visualizer.h"
 
@@ -33,6 +34,7 @@ struct Services
     Library library;
     PlayQueue queue;
     Player player;
+    SoundSettings sound;
     CoverStore covers;
     Artwork artwork;
     App app;
