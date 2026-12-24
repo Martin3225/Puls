@@ -23,15 +23,9 @@ layout(std140, binding = 0) uniform buf {
     mat4 bands3;
 };
 
+#include "hash.glsl"
 #include "spectrum.glsl"
 #include "window.glsl"
-
-float hash(vec2 p)
-{
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
 
 // Specks of dust that drift away from the cover and flash with the high tones.
 float dust(vec2 p, float scale, float speed)
