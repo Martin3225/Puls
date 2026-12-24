@@ -2,14 +2,14 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// A page of cards that scrolls when it does not fit.
+// A page of cards that scrolls when it does not fit. The cards fade out below the tabs.
 Flickable {
     id: root
 
     default property alias content: column.data
     property real maximumWidth: 820
 
-    contentHeight: column.implicitHeight + 32
+    contentHeight: column.implicitHeight + 36
     boundsBehavior: Flickable.StopAtBounds
     acceptedButtons: Qt.NoButton
     clip: true
@@ -19,11 +19,19 @@ Flickable {
         id: column
 
         x: Math.max(18, (root.width - width) / 2)
-        y: 8
+        y: veil.soft
         width: Math.min(root.maximumWidth, root.width - 36)
         spacing: 18
     }
     SmoothWheel {
         flick: root
+    }
+    Veil {
+        id: veil
+
+        parent: root // does not scroll
+        width: root.width
+        height: soft
+        startsAt: 56
     }
 }

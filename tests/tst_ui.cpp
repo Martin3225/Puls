@@ -158,6 +158,36 @@ private:
         }
         return item;
     }
+    // What scrolls is not to be cut off below the tabs or below the header of its page, it fades out.
+    // Gives the largest differences that scrolling makes in the first and in the last row of the edge.
+    std::pair<int, int> edgeOf(QQuickItem *list)
+    {
+        double y = list->mapToScene({}).y();
+        for (const QQuickItem *header : list->parentItem()->childItems()) {
+            y += header->property("shown").toDouble();
+        }
+        const double top = list->property("contentY").toDouble();
+        const auto rows = [&](double scrolled) {
+            list->setProperty("contentY", top + scrolled);
+            QTest::qWait(60);
+            const QImage image = m_window->grabWindow().convertToFormat(QImage::Format_RGB32);
+            const double ratio = image.devicePixelRatio();
+            const QRect strip = QRectF((list->mapToScene({}).x() + 20) * ratio, std::ceil(y * ratio), (list->width() - 60) * ratio, 12 * ratio).toRect();
+            return image.copy(strip);
+        };
+        const QImage before = rows(0);
+        std::pair<int, int> most;
+        for (int scrolled = 15; scrolled <= 120; scrolled += 15) {
+            const QImage after = rows(scrolled);
+            for (int x = 0; x < after.width(); ++x) {
+                const auto difference = [&](int row) { return std::abs(qGray(after.pixel(x, row)) - qGray(before.pixel(x, row))); };
+                most.first = std::max(most.first, difference(0));
+                most.second = std::max(most.second, difference(after.height() - 1));
+            }
+        }
+        list->setProperty("contentY", top);
+        return most;
+    }
     // In a low window a form scrolls, by the wheel as far as any other page.
     void scrollForm(const QString &inside)
     {
@@ -1201,6 +1231,26 @@ private slots:
         QTest::qWait(500);
     }
 
+    void softEdges()
+    {
+        m_services->settings.setStillBackdrop(true);
+        m_window->resize(1180, 520);
+        for (const auto &[name, inside, file] : {std::tuple("Mixy", "Nový mix podle pravidel", "70-edge-mixes"), std::tuple("Nastavení", "Klávesové zkratky", "71-edge-settings")}) {
+            QVERIFY(click(QString::fromUtf8(name)));
+            QTest::qWait(1200); // until the backdrop of the last song is gone
+            QQuickItem *page = scrolled(find(QString::fromUtf8(inside)));
+            QVERIFY(page);
+            const auto [first, last] = edgeOf(page);
+            QVERIFY2(first <= 8 && last > 20, qPrintable(QString("%1: %2, %3").arg(name).arg(first).arg(last)));
+            page->setProperty("contentY", 60);
+            picture(file);
+            page->setProperty("contentY", 0);
+        }
+        m_window->resize(1180, 740);
+        m_services->settings.setStillBackdrop(false);
+        QVERIFY(click("Skladby"));
+    }
+
     void mixes()
     {
         play();
@@ -1319,6 +1369,17 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(m_services->downloads.pending() == 1, 10000);
         QTest::qWait(300);
         picture("40-downloads");
+        m_window->resize(1180, 520);
+        m_services->settings.setStillBackdrop(true);
+        QTest::qWait(1200);
+        QQuickItem *list = scrolled(find("Second one, which takes a while"));
+        QVERIFY(list);
+        const auto [first, last] = edgeOf(list);
+        QVERIFY2(first <= 8 && last > 20, qPrintable(QString("%1, %2").arg(first).arg(last)));
+        list->setProperty("contentY", list->property("contentY").toDouble() + 30);
+        picture("72-edge-downloads");
+        m_services->settings.setStillBackdrop(false);
+        m_window->resize(1180, 740);
         QTRY_VERIFY_WITH_TIMEOUT(m_services->library.findByYoutubeId("uitest00009"), 5000);
         m_services->downloads.cancel(m_services->downloads.data(m_services->downloads.index(1), Downloads::NumberRole).toInt());
         QTRY_COMPARE_WITH_TIMEOUT(m_services->downloads.pending(), 0, 10000);

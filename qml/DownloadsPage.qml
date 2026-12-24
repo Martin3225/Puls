@@ -4,10 +4,8 @@ import QtQuick.Layouts
 import Puls
 
 // Songs from links.
-ColumnLayout {
+Item {
     id: root
-
-    spacing: 0
 
     function focusSearch() {
         field.forceActiveFocus();
@@ -24,94 +22,97 @@ ColumnLayout {
             Downloads.checkAvailable();
     }
 
-    PageHeader {
-        Layout.fillWidth: true
-        Layout.preferredHeight: height
+    HidingHeader {
+        id: header
 
-        TextBox {
-            id: field
+        flick: view
+        pinned: true
 
-            Layout.fillWidth: true
-            icon: "link"
-            clearable: true
-            placeholderText: qsTr("Odkaz na video nebo playlist")
-            onAccepted: root.start()
-            Keys.onEscapePressed: {
-                clear();
-                root.forceActiveFocus();
+        PageHeader {
+            width: parent.width
+
+            TextBox {
+                id: field
+
+                Layout.fillWidth: true
+                icon: "link"
+                clearable: true
+                placeholderText: qsTr("Odkaz na video nebo playlist")
+                onAccepted: root.start()
+                Keys.onEscapePressed: {
+                    clear();
+                    root.forceActiveFocus();
+                }
+            }
+            PillButton {
+                text: qsTr("Stáhnout")
+                strong: true
+                enabled: field.text
+                onClicked: root.start()
             }
         }
-        PillButton {
-            text: qsTr("Stáhnout")
-            strong: true
-            enabled: field.text
-            onClicked: root.start()
-        }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.leftMargin: 18
-        Layout.rightMargin: 14
-        Layout.preferredHeight: 44
-        spacing: 8
-
-        Label {
-            text: qsTr("Ukládat do")
-            color: Theme.dim
-            font.pixelSize: 13
-        }
-        PillButton {
-            id: folderButton
-
-            Layout.maximumWidth: root.width * 0.5
-            icon: "folder"
-            text: Settings.downloadFolder || qsTr("Hlavní složka")
-            onClicked: folderMenu.popup(folderButton, 0, folderButton.height + 4)
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-        PillButton {
-            text: qsTr("Uklidit hotové")
-            visible: Downloads.count > Downloads.pending
-            onClicked: Downloads.clearFinished()
-        }
-    }
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.leftMargin: 18
-        Layout.rightMargin: 18
-        Layout.topMargin: 6
-        Layout.preferredHeight: missing.height + 36
-        radius: 16
-        color: Theme.card
-        visible: !Downloads.available
-
-        Column {
-            id: missing
-
+        RowLayout {
             x: 18
-            y: 18
-            width: parent.width - 36
-            spacing: 10
+            width: parent.width - 32
+            height: 44
+            spacing: 8
 
             Label {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: qsTr("Ke stahování je potřeba program yt-dlp. Nainstaluješ ho v terminálu tímhle příkazem:")
+                text: qsTr("Ukládat do")
+                color: Theme.dim
+                font.pixelSize: 13
             }
-            Row {
+            PillButton {
+                id: folderButton
+
+                Layout.maximumWidth: root.width * 0.5
+                icon: "folder"
+                text: Settings.downloadFolder || qsTr("Hlavní složka")
+                onClicked: folderMenu.popup(folderButton, 0, folderButton.height + 4)
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            PillButton {
+                text: qsTr("Uklidit hotové")
+                visible: Downloads.count > Downloads.pending
+                onClicked: Downloads.clearFinished()
+            }
+        }
+        Rectangle {
+            x: 18
+            width: parent.width - 36
+            height: missing.height + 36
+            radius: 16
+            color: Theme.card
+            visible: !Downloads.available
+
+            Column {
+                id: missing
+
+                x: 18
+                y: 18
+                width: parent.width - 36
                 spacing: 10
 
                 Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "sudo pacman -S yt-dlp deno"
-                    font.family: "monospace"
-                    font.weight: Font.Medium
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: qsTr("Ke stahování je potřeba program yt-dlp. Nainstaluješ ho v terminálu tímhle příkazem:")
                 }
-                PillButton {
-                    text: qsTr("Zkopírovat")
-                    onClicked: App.copyText("sudo pacman -S yt-dlp deno")
+                Row {
+                    spacing: 10
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "sudo pacman -S yt-dlp deno"
+                        font.family: "monospace"
+                        font.weight: Font.Medium
+                    }
+                    PillButton {
+                        text: qsTr("Zkopírovat")
+                        onClicked: App.copyText("sudo pacman -S yt-dlp deno")
+                    }
                 }
             }
         }
@@ -119,9 +120,8 @@ ColumnLayout {
     ListView {
         id: view
 
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        topMargin: 4
+        anchors.fill: parent
+        topMargin: header.inset
         bottomMargin: 12
         cacheBuffer: 600
         boundsBehavior: Flickable.StopAtBounds
@@ -129,7 +129,9 @@ ColumnLayout {
         clip: true
         model: Downloads
         delegate: DownloadRow {}
-        ScrollBar.vertical: SlimScroll {}
+        ScrollBar.vertical: SlimScroll {
+            inset: header.shown
+        }
 
         SmoothWheel {
             flick: view
