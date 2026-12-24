@@ -41,17 +41,16 @@ Item {
                 x: 18
                 y: 15
                 width: parent.width - measure.width - 56
-                text: Library.analysisTotal > 0 ? qsTr("Měřím zvuk: %1 z %2").arg(Library.analysed).arg(Library.analysisTotal)
-                                                : qsTr("Mixy podle nálady potřebují znát zvuk skladeb")
+                text: Library.analysisTotal > 0 ? qsTr("Measuring the sound: %1 of %2").arg(Library.analysed).arg(Library.analysisTotal)
+                                                : qsTr("Mixes by mood need to know the sound of the songs")
                 font.weight: Font.Medium
             }
             Label {
                 x: 18
                 y: 38
                 width: parent.width - measure.width - 56
-                text: Library.analysisTotal > 0 ? qsTr("Běží potichu na pozadí, přehrávač můžeš normálně používat")
-                                                : qsTr("Zbývá změřit %1. Stačí jednou, běží to s nejnižší prioritou.").arg(App.plural(Library.unanalysed, qsTr("skladbu"),
-                                                                                                                                         qsTr("skladby"), qsTr("skladeb")))
+                text: Library.analysisTotal > 0 ? qsTr("It runs quietly in the background, you can go on using the player")
+                                                : qsTr("%Ln song(s) left to measure. Once is enough, it runs at the lowest priority.", "", Library.unanalysed)
                 color: Theme.dim
                 font.pixelSize: 13
             }
@@ -61,7 +60,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
-                text: Library.analysisTotal > 0 ? qsTr("Zastavit") : qsTr("Změřit")
+                text: Library.analysisTotal > 0 ? qsTr("Stop") : qsTr("Measure")
                 onClicked: Library.analysisTotal > 0 ? Library.cancelAnalysis() : Library.analyseEverything()
             }
         }
@@ -109,7 +108,7 @@ Item {
         }
         PillButton {
             Layout.leftMargin: 10
-            text: qsTr("Nový mix podle pravidel")
+            text: qsTr("New mix by rules")
             icon: "plus"
             onClicked: editor.edit("")
         }

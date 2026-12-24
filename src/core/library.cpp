@@ -2,6 +2,7 @@
 
 #include "database.h"
 #include "dsp/analysis.h"
+#include "moods.h"
 #include "sync.h"
 #include "tagio.h"
 
@@ -128,7 +129,7 @@ void Library::load()
         track.missing = query.integer(column++) != 0;
         track.rating = static_cast<int>(query.integer(column++));
         track.favorite = query.integer(column++) != 0;
-        track.moods = query.text(column++).split(u'\n', Qt::SkipEmptyParts);
+        track.moods = Moods::known(query.text(column++).split(u'\n', Qt::SkipEmptyParts));
         track.analysis = static_cast<int>(query.integer(column++));
         track.loudness = query.real(column++);
         track.peak = query.real(column++);
@@ -159,13 +160,13 @@ void Library::setRoot(const QString &root)
 QString Library::trouble() const
 {
     if (m_root.isEmpty()) {
-        return QStringLiteral("Nejdřív vyber v Nastavení složku s hudbou.");
+        return tr("First choose your music folder in Settings.");
     }
     if (m_available) {
         return {};
     }
-    return QDir(m_root).exists() ? QStringLiteral("Složka s hudbou je prázdná, nejspíš není připojený její disk. Jestli má být prázdná, vyber ji v Nastavení znovu.")
-                                 : QStringLiteral("Složka s hudbou teď není dostupná.");
+    return QDir(m_root).exists() ? tr("The music folder is empty, its disk is probably not connected. If it is meant to be empty, choose it again in Settings.")
+                                 : tr("The music folder is not available now.");
 }
 
 void Library::choose(const QString &root)
@@ -653,7 +654,7 @@ QFuture<QString> Library::editTags(qint64 id, const TagChanges &changes)
 {
     const Track *track = find(id);
     if (!track || track->missing) {
-        return QtFuture::makeReadyValueFuture(QStringLiteral("Skladba už v knihovně není."));
+        return QtFuture::makeReadyValueFuture(tr("The song is no longer in the library."));
     }
     // This is written down before the file is touched. If the program ends in the middle, the next
     // scan finds a size that cannot be right and reads the tags again. And the phone learns about the
@@ -667,7 +668,7 @@ QFuture<QString> Library::editTags(qint64 id, const TagChanges &changes)
         m_database.run("UPDATE tracks SET edited = ?, size = 0 WHERE id = ?", now, id);
     });
     if (!noted) {
-        return QtFuture::makeReadyValueFuture(QStringLiteral("Databáze nejde zapsat, skladba zůstala beze změny."));
+        return QtFuture::makeReadyValueFuture(tr("The database cannot be written, the song stays unchanged."));
     }
     return QtConcurrent::run(&m_editPool, [file = absolutePath(*track), changes] { return writeTags(file, changes); })
         .then(this, [this, id, before, now](const QString &error) {
@@ -690,7 +691,7 @@ QString Library::rereadTags(qint64 id)
     const QString file = absolutePath(*old);
     Track fresh = *old;
     if (!readTags(file, fresh) || !statFile(file, fresh.size, fresh.mtime)) {
-        return QStringLiteral("Soubor po uložení nejde přečíst.");
+        return tr("The file cannot be read after saving.");
     }
     if (m_scanning) {
         m_editedMeanwhile.insert(id);
@@ -740,8 +741,8 @@ void Library::setFavorite(qint64 id, bool favorite)
 void Library::setMoods(qint64 id, const QStringList &moods)
 {
     if (Track *track = find(id)) {
-        track->moods = moods;
-        m_database.attempt([&] { m_database.run("UPDATE tracks SET moods = ? WHERE id = ?", moods.join(u'\n'), id); });
+        track->moods = Moods::known(moods);
+        m_database.attempt([&] { m_database.run("UPDATE tracks SET moods = ? WHERE id = ?", track->moods.join(u'\n'), id); });
         emit trackChanged(id);
     }
 }

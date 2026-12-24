@@ -1,5 +1,6 @@
 #include "app.h"
 
+#include "core/moods.h"
 #include "services.h"
 
 #include <KWindowShadow>
@@ -156,12 +157,12 @@ QString App::longTime(double seconds)
 
 QString App::size(double bytes)
 {
-    const QLocale czech(QLocale::Czech);
+    const QLocale locale;
     if (bytes >= 1e9) {
-        return QStringLiteral("%1 GB").arg(czech.toString(bytes / 1e9, 'f', 1));
+        return QStringLiteral("%1 GB").arg(locale.toString(bytes / 1e9, 'f', 1));
     }
-    return bytes >= 1e6 ? QStringLiteral("%1 MB").arg(czech.toString(bytes / 1e6, 'f', bytes < 1e7 ? 1 : 0))
-                        : QStringLiteral("%1 kB").arg(czech.toString(std::ceil(bytes / 1e3), 'f', 0));
+    return bytes >= 1e6 ? QStringLiteral("%1 MB").arg(locale.toString(bytes / 1e6, 'f', bytes < 1e7 ? 1 : 0))
+                        : QStringLiteral("%1 kB").arg(locale.toString(std::ceil(bytes / 1e3), 'f', 0));
 }
 
 QString App::date(double msecs)
@@ -172,22 +173,26 @@ QString App::date(double msecs)
     const QDate day = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(msecs)).date();
     const qint64 ago = day.daysTo(QDate::currentDate());
     if (ago == 0) {
-        return QStringLiteral("dnes");
+        return tr("today");
     }
     if (ago == 1) {
-        return QStringLiteral("včera");
+        return tr("yesterday");
     }
-    return QLocale(QLocale::Czech).toString(day, QStringLiteral("d. M. yyyy"));
-}
-
-QString App::plural(int count, const QString &one, const QString &few, const QString &many)
-{
-    return QLocale(QLocale::Czech).toString(count) + u' ' + (count == 1 ? one : count >= 2 && count <= 4 ? few : many);
+    return QLocale().toString(day, tr("d MMM yyyy", "date"));
 }
 
 QString App::songs(int count)
 {
-    return plural(count, QStringLiteral("skladba"), QStringLiteral("skladby"), QStringLiteral("skladeb"));
+    return tr("%Ln song(s)", nullptr, count);
+}
+
+QVariantList App::moods()
+{
+    QVariantList list;
+    for (const QString &mood : Moods::all()) {
+        list.append(QVariantMap{{QStringLiteral("text"), Moods::shown(mood)}, {QStringLiteral("value"), mood}});
+    }
+    return list;
 }
 
 // --- actions --------------------------------------------------------------------------------
@@ -205,11 +210,11 @@ bool App::copyLink(double track)
         return false;
     }
     if (found->link.isEmpty()) {
-        notify(tr("U téhle skladby není uložený žádný odkaz"));
+        notify(tr("No link is saved with this song"));
         return false;
     }
     QGuiApplication::clipboard()->setText(found->link);
-    notify(tr("Odkaz zkopírován"));
+    notify(tr("Link copied"));
     return true;
 }
 
@@ -274,13 +279,13 @@ QString App::pictureFile(const QString &name)
 void App::playNext(double track)
 {
     services().queue.insertNext({static_cast<qint64>(track)});
-    notify(tr("Zahraje se jako další"));
+    notify(tr("It will play next"));
 }
 
 void App::enqueue(double track)
 {
     services().queue.append({static_cast<qint64>(track)});
-    notify(tr("Přidáno na konec fronty"));
+    notify(tr("Added to the end of the queue"));
 }
 
 void App::open(const QList<QUrl> &urls)
@@ -300,7 +305,7 @@ void App::open(const QList<QUrl> &urls)
     if (!files.isEmpty()) {
         services().library.open(files).then(this, [this](const QList<qint64> &songs) {
             if (songs.isEmpty()) {
-                notify(tr("Není tu žádná hudba, kterou umím přehrát"));
+                notify(tr("There is no music here that I can play"));
             }
             services().player.playNow(songs);
         });

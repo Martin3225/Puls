@@ -17,7 +17,7 @@ namespace
 
 QCollator collator()
 {
-    QCollator result{QLocale(QLocale::Czech)};
+    QCollator result{QLocale()};
     result.setCaseSensitivity(Qt::CaseInsensitive);
     result.setNumericMode(true);
     result.setIgnorePunctuation(true);
@@ -324,7 +324,7 @@ void GroupList::update()
             group.name = group.key.isEmpty() ? QDir(services().library.root()).dirName() : group.key.section(u'/', -1);
             group.parent = group.key.section(u'/', 0, -2);
         } else {
-            group.name = group.key.isEmpty() ? tr("Neznámý interpret") : group.key;
+            group.name = group.key.isEmpty() ? tr("Unknown artist") : group.key;
         }
         const QString text = foldText(group.name);
         if (std::all_of(words.begin(), words.end(), [&text](const QString &word) { return text.contains(word); })) {

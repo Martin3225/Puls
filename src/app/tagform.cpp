@@ -1,5 +1,6 @@
 #include "tagform.h"
 
+#include "core/moods.h"
 #include "core/tagio.h"
 #include "core/trackmodel.h"
 #include "previews.h"
@@ -35,6 +36,10 @@ void TagForm::setTrack(double track)
     m_newCover.reset();
     m_coverUrl.clear();
     if (const Track *found = services().library.track(m_track)) {
+        QStringList moods;
+        for (const QString &mood : found->moods) {
+            moods.append(Moods::shown(mood));
+        }
         m_fields = {
             {"title", found->title},
             {"artist", found->artist},
@@ -44,7 +49,7 @@ void TagForm::setTrack(double track)
             {"year", found->year ? QString::number(found->year) : QString()},
             {"trackNumber", found->trackNumber ? QString::number(found->trackNumber) : QString()},
             {"comment", readComment(services().library.absolutePath(*found))},
-            {"moods", found->moods.join(QStringLiteral(", "))},
+            {"moods", moods.join(QStringLiteral(", "))},
             {"file", found->path},
         };
         const QString cover = coverUrl(*found);
@@ -65,7 +70,7 @@ bool TagForm::useCover(const QByteArray &data)
     const QByteArray format = reader.format();
     const QImage image = reader.read();
     if (image.isNull()) {
-        emit failed(tr("Tohle není obrázek, který umím přečíst."));
+        emit failed(tr("This is not a picture I can read."));
         return false;
     }
     // Tags can hold JPEG and PNG; everything else is converted.
@@ -80,7 +85,7 @@ void TagForm::chooseCover(const QUrl &file)
 {
     QFile input(file.toLocalFile());
     if (!input.open(QIODevice::ReadOnly) || input.size() > 40 * 1024 * 1024) {
-        emit failed(tr("Obrázek nejde otevřít."));
+        emit failed(tr("The picture cannot be opened."));
         return;
     }
     useCover(input.readAll());
@@ -94,7 +99,7 @@ void TagForm::pasteCover()
     } else if (mime && mime->hasImage()) {
         useCover(Previews::toJpeg(qvariant_cast<QImage>(mime->imageData())));
     } else {
-        emit failed(tr("Ve schránce není obrázek."));
+        emit failed(tr("There is no picture in the clipboard."));
     }
 }
 
@@ -105,14 +110,14 @@ void TagForm::fetchCover(const QString &link)
         id = found->youtubeId; // the link may be in another field
     }
     if (id.isEmpty()) {
-        emit failed(tr("Skladba v sobě nemá odkaz na YouTube."));
+        emit failed(tr("The song has no link to YouTube."));
         return;
     }
     setBusy(true);
     Previews::load(m_network, Previews::youtube(id), this, [this](const QByteArray &picture) {
         setBusy(false);
         if (picture.isEmpty()) {
-            emit failed(tr("Náhled se nepodařilo stáhnout."));
+            emit failed(tr("The thumbnail could not be downloaded."));
         } else {
             useCover(picture);
         }
@@ -148,7 +153,7 @@ void TagForm::save(const QVariantMap &fields)
     if (const auto moods = changed("moods")) {
         QStringList list;
         for (const QString &mood : moods->split(u',', Qt::SkipEmptyParts)) {
-            if (const QString clean = mood.trimmed(); !clean.isEmpty() && !list.contains(clean, Qt::CaseInsensitive)) {
+            if (const QString clean = mood.trimmed(); !clean.isEmpty()) {
                 list.append(clean);
             }
         }

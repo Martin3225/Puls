@@ -10,7 +10,7 @@ Item {
     property real corner: 36
 
     function number(value: real): string {
-        return value.toLocaleString(Qt.locale("cs_CZ"), "f", 0);
+        return value.toLocaleString(Qt.locale(), "f", 0);
     }
     function save() {
         const file = App.pictureFile("Puls " + source.title);
@@ -18,13 +18,13 @@ Item {
         const ok = file && root.grabToImage(result => {
             corner = 36;
             if (result.saveToFile(file))
-                App.notify(qsTr("Uloženo do %1").arg(file));
+                App.notify(qsTr("Saved to %1").arg(file));
             else
-                App.notify(qsTr("Obrázek nejde uložit do %1").arg(file));
+                App.notify(qsTr("The picture cannot be saved to %1").arg(file));
         }, Qt.size(root.width, root.height));
         if (!ok) {
             corner = 36;
-            App.notify(qsTr("Obrázek se nepodařilo vytvořit"));
+            App.notify(qsTr("The picture could not be made"));
         }
     }
 
@@ -65,7 +65,7 @@ Item {
     Line {
         x: 72
         y: 64
-        text: root.yearly ? qsTr("Můj rok v hudbě") : qsTr("Můj měsíc v hudbě")
+        text: root.yearly ? qsTr("My year in music") : qsTr("My month in music")
         font.pixelSize: 34
         opacity: 0.85
     }
@@ -83,7 +83,7 @@ Item {
         spacing: 56
 
         Repeater {
-            model: [[App.longTime(root.source.seconds), qsTr("hudby")], [root.number(root.source.plays), qsTr("přehrání")], [root.number(root.source.songs), qsTr("různých skladeb")]]
+            model: [[App.longTime(root.source.seconds), qsTr("of music")], [root.number(root.source.plays), qsTr("play(s)", "", root.source.plays)], [root.number(root.source.songs), qsTr("different song(s)", "", root.source.songs)]]
 
             Column {
                 required property var modelData
@@ -108,7 +108,7 @@ Item {
         spacing: 18
 
         Line {
-            text: qsTr("Nejhranější skladby")
+            text: qsTr("Most played songs")
             font.weight: Font.DemiBold
             opacity: 0.85
         }
@@ -177,7 +177,7 @@ Item {
         spacing: 10
 
         Line {
-            text: qsTr("Nejhranější interpreti")
+            text: qsTr("Most played artists")
             font.weight: Font.DemiBold
             opacity: 0.85
         }

@@ -23,14 +23,14 @@ Window {
             playerOpen = false;
             library.show("downloads");
         } else {
-            App.notify(qsTr("Není tu žádný odkaz ke stažení"));
+            App.notify(qsTr("There is no link to download here"));
         }
     }
 
     function toggleVideo() {
         const on = stage.open ? !stage.video : !video;
         if (on && !player.song.youtubeId) {
-            App.notify(qsTr("Tahle skladba v sobě nemá odkaz na video"));
+            App.notify(qsTr("This song has no link to a video"));
             return;
         }
         video = on;

@@ -43,7 +43,7 @@ Rectangle {
         anchors.right: buttons.left
         anchors.rightMargin: 8
         y: 14
-        text: root.song.title ?? qsTr("Nic nehraje")
+        text: root.song.title ?? qsTr("Nothing is playing")
         font.weight: Font.Medium
     }
     Label {
@@ -67,13 +67,13 @@ Rectangle {
             icon: Player.playing ? "pause" : "play"
             size: 44
             iconSize: 22
-            tip: Player.playing ? qsTr("Pozastavit") : qsTr("Přehrát")
+            tip: Player.playing ? qsTr("Pause") : qsTr("Play")
             onClicked: Player.toggle()
         }
         IconButton {
             icon: "next"
             size: 44
-            tip: qsTr("Další")
+            tip: qsTr("Next")
             onClicked: Player.next()
         }
     }

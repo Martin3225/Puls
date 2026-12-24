@@ -8,7 +8,7 @@ Item {
 
     required property SongMenu menu
     property string heading
-    property string emptyText: find.text ? qsTr("Nic neodpovídá hledání") : qsTr("Žádné skladby")
+    property string emptyText: find.text ? qsTr("Nothing matches the search") : qsTr("No songs")
     property alias scope: songs.scope
     property alias key: songs.key
     property bool sortable: true
@@ -61,7 +61,7 @@ Item {
             onBack: root.back()
 
             PillButton {
-                text: root.mix ? qsTr("Přehrát") : qsTr("Zamíchat")
+                text: root.mix ? qsTr("Play") : qsTr("Shuffle")
                 icon: root.mix ? "play" : "shuffle"
                 strong: true
                 visible: songs.count > 0
@@ -69,7 +69,7 @@ Item {
             }
             IconButton {
                 icon: "refresh"
-                tip: qsTr("Vybrat jiné skladby")
+                tip: qsTr("Pick other songs")
                 visible: root.renewable
                 onClicked: root.renewRequested()
             }
@@ -83,7 +83,7 @@ Item {
             id: find
 
             width: parent.width
-            placeholderText: root.heading ? qsTr("Hledat") : qsTr("Hledat v %1").arg(App.plural(Library.count, qsTr("skladbě"), qsTr("skladbách"), qsTr("skladbách")))
+            placeholderText: root.heading ? qsTr("Search") : qsTr("Search %Ln song(s)", "", Library.count)
             onAccepted: {
                 if (songs.count > 0)
                     songs.play(0);

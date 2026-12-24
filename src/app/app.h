@@ -47,9 +47,8 @@ public:
     Q_INVOKABLE static QString longTime(double seconds);
     Q_INVOKABLE static QString date(double msecs);
     Q_INVOKABLE static QString size(double bytes);
-    // Czech plural: 1 skladba, 2 skladby, 5 skladeb.
-    Q_INVOKABLE static QString plural(int count, const QString &one, const QString &few, const QString &many);
-    Q_INVOKABLE static QString songs(int count);
+    Q_INVOKABLE static QString songs(int count); // "1 song", "2 songs"
+    Q_INVOKABLE static QVariantList moods(); // as [{text, value}]
 
     Q_INVOKABLE QVariantMap details(double track) const;
     Q_INVOKABLE bool copyLink(double track);
@@ -89,7 +88,7 @@ private:
     std::unique_ptr<Coverage> m_coverage;
     bool m_visible = false;
     bool m_screenWanted = false;
-    Inhibition m_screen{Inhibition::Screen, tr("Běží video nebo vizualizace"), this};
+    Inhibition m_screen{Inhibition::Screen, tr("A video or a visualisation is running"), this};
 };
 
 } // namespace Puls

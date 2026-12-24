@@ -150,7 +150,7 @@ class SyncTest : public QObject
         if (m_sync->files() + m_sync->undecided() > 0) {
             qInfo() << "left:" << m_sync->groups();
         }
-        QCOMPARE(m_sync->message(), QString("Hotovo, počítač i telefon mají stejnou hudbu."));
+        QCOMPARE(m_sync->message(), QString("Done, the computer and the phone have the same music."));
         QVERIFY(!m_sync->hasFailed());
         QCOMPARE(m_sync->files() + m_sync->undecided(), 0);
         QVERIFY(!QDir(m_music + "/.puls-sync").exists());
@@ -594,7 +594,7 @@ private slots:
             }
         }
         QCOMPARE(m_sync->undecided(), left);
-        QCOMPARE(m_sync->message(), left > 0 ? QString("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.") : QString("Hotovo, počítač i telefon mají stejnou hudbu."));
+        QCOMPARE(m_sync->message(), left > 0 ? QString("Done. What was not decided stays as it was.") : QString("Done, the computer and the phone have the same music."));
         QCOMPARE(files(m_trash).size(), 2 * trashed);
         QCOMPARE(m_sync->alike(), 3 - left);
     }
@@ -790,7 +790,7 @@ private slots:
         QCOMPARE(m_sync->undecided(), 3);
         QVERIFY(m_sync->plan().skipped.isEmpty());
         const QStringList songs = m_sync->groups().constFirst().toMap()["names"].toStringList();
-        QCOMPARE(songs, QStringList({"a.mp3  ·  počítač New/Deep, telefon Old/Deep", "b.mp3  ·  počítač New, telefon Old", "počítač c 'new'.mp3, telefon Old/c.mp3"}));
+        QCOMPARE(songs, QStringList({"a.mp3  ·  computer New/Deep, phone Old/Deep", "b.mp3  ·  computer New, phone Old", "computer c 'new'.mp3, phone Old/c.mp3"}));
 
         m_sync->start(decisions);
         wait();
@@ -800,7 +800,7 @@ private slots:
         const int left = static_cast<int>(std::count_if(here.begin(), here.end(), [&there](const QString &name) { return !there.contains(name); }));
         QCOMPARE(m_sync->undecided(), left);
         QCOMPARE(m_sync->alike(), 4 - left);
-        QCOMPARE(m_sync->message(), left > 0 ? QString("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.") : QString("Hotovo, počítač i telefon mají stejnou hudbu."));
+        QCOMPARE(m_sync->message(), left > 0 ? QString("Done. What was not decided stays as it was.") : QString("Done, the computer and the phone have the same music."));
         QVERIFY(files(m_trash).isEmpty());
         for (const QString &name : here) {
             QCOMPARE(modified(m_music + '/' + name), timeOf(read(m_music + '/' + name)));
@@ -873,7 +873,7 @@ private slots:
         QVERIFY(m_sync->plan().changedHere.isEmpty() && m_sync->plan().different.isEmpty());
         m_sync->start(decide(PhoneSync::Elsewhere, PhoneSync::ComputerIsRight));
         wait();
-        QCOMPARE(m_sync->message(), QString("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž."));
+        QCOMPARE(m_sync->message(), QString("Done, but something is left. Please go through it below."));
         QCOMPARE(files(m_phone), QStringList({"A/a.mp3"}));
         QCOMPARE(read(m_phone + "/A/a.mp3"), QByteArray("short"));
         QCOMPARE(paths(m_sync->plan().changedHere), QStringList({"A/a.mp3"}));
@@ -1000,7 +1000,7 @@ private slots:
         wait();
         QCOMPARE(m_sync->state(), PhoneSync::Ready);
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().startsWith("Mezitím"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().startsWith("Something has changed"), qPrintable(m_sync->message()));
         QCOMPARE(files(m_music), QStringList({"a.mp3", "b.mp3", "c.mp3"}));
         QCOMPARE(m_sync->files(), 2);
 
@@ -1010,7 +1010,7 @@ private slots:
         wait();
         QVERIFY(QFile::setPermissions(m_music, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().contains("do koše"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().contains("to the trash"), qPrintable(m_sync->message()));
         QCOMPARE(m_sync->files(), 2);
         QVERIFY(files(m_trash).isEmpty());
 
@@ -1136,7 +1136,7 @@ private slots:
         m_sync->start(decide(PhoneSync::GoneHere, PhoneSync::ComputerIsRight));
         wait();
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().startsWith("Spojení s telefonem se přerušilo"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().startsWith("The connection to the phone was lost"), qPrintable(m_sync->message()));
         QCOMPARE(files(empty), QStringList()); // nothing has been written where the phone used to be
         QCOMPARE(files(other.path() + "/Music/Hudba"), QStringList({"a.mp3", "b.mp3", "c.mp3"}));
         QCOMPARE(files(m_music), QStringList({"a.mp3", "c.mp3", "new.mp3"}));
@@ -1164,7 +1164,7 @@ private slots:
         });
         m_sync->start();
         wait();
-        QCOMPARE(m_sync->message(), QString("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž."));
+        QCOMPARE(m_sync->message(), QString("Done, but something is left. Please go through it below."));
         QCOMPARE(paths(m_sync->plan().changedHere), QStringList({"a.mp3"}));
         QCOMPARE(m_sync->undecided(), 0);
         m_sync->disconnect(this);
@@ -1191,7 +1191,7 @@ private slots:
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().contains("se mezitím v počítači změnil"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().contains("has changed in the computer"), qPrintable(m_sync->message()));
         QCOMPARE(read(m_music + "/a.mp3"), QByteArray("new a.mp3"));
         QVERIFY(files(m_trash).isEmpty());
         QCOMPARE(m_sync->undecided(), 1); // and now somebody has to choose
@@ -1244,7 +1244,7 @@ private slots:
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().contains("se mezitím v telefonu změnil"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().contains("has changed in the phone"), qPrintable(m_sync->message()));
         QCOMPARE(read(m_phone + "/a.mp3"), QByteArray("theirs, a"));
         QCOMPARE(read(m_phone + "/new.mp3"), QByteArray("theirs, new"));
         QCOMPARE(read(m_phone + "/b.mp3"), QByteArray("theirs, b"));
@@ -1295,7 +1295,7 @@ private slots:
         QVERIFY(timer.elapsed() < 8000);
         QCOMPARE(m_sync->state(), PhoneSync::Idle);
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().startsWith("Telefon přestal odpovídat"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().startsWith("The phone stopped responding"), qPrintable(m_sync->message()));
         QCOMPARE(read(m_phone + "/a.mp3"), QByteArray("old a.mp3"));
 
         // The same when it happens in the middle of copying and the user has lost patience first.
@@ -1318,7 +1318,7 @@ private slots:
         m_sync->setPatience(std::chrono::seconds(1));
         m_sync->compare();
         wait();
-        QVERIFY2(m_sync->message().startsWith("Telefon neodpovídá"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().startsWith("The phone does not respond"), qPrintable(m_sync->message()));
         QCOMPARE(m_sync->state(), PhoneSync::Idle);
 
         qputenv("PATH", m_programs);
@@ -1345,7 +1345,7 @@ private slots:
         wait();
         m_sync->disconnect(this);
         QVERIFY(m_sync->hasFailed());
-        QVERIFY2(m_sync->message().startsWith("Spojení s telefonem se přerušilo"), qPrintable(m_sync->message())); // and not that a folder is missing
+        QVERIFY2(m_sync->message().startsWith("The connection to the phone was lost"), qPrintable(m_sync->message())); // and not that a folder is missing
         QCOMPARE(read(m_music + "/a.mp3"), QByteArray("from the phone, longer"));
         QVERIFY(QFile::rename(m_folder->filePath("away"), m_folder->filePath("phone")));
         compare();
@@ -1457,7 +1457,7 @@ private slots:
         wait();
         QVERIFY(m_sync->hasFailed());
         QCOMPARE(m_sync->state(), PhoneSync::Ready);
-        QVERIFY2(m_sync->message().startsWith("Chybí oprávnění"), qPrintable(m_sync->message()));
+        QVERIFY2(m_sync->message().startsWith("Permission is missing"), qPrintable(m_sync->message()));
         QCOMPARE(paths(m_sync->plan().toPhone), QStringList({"b.mp3"}));
         QCOMPARE(m_sync->files(), 1);
         QCOMPARE(read(m_phone + "/c.mp3"), QByteArray("c"));
@@ -1499,7 +1499,7 @@ private slots:
         m_sync->start(decisions);
         wait();
         QVERIFY(!m_sync->hasFailed());
-        QCOMPARE(m_sync->message(), QString("Hotovo, až na vynechané soubory."));
+        QCOMPARE(m_sync->message(), QString("Done, except for the files left out."));
         QCOMPARE(m_sync->files(), 0);
         QCOMPARE(files(m_phone), QStringList({"One", "d.mp3", "target.mp3", "two/c.mp3"}));
         QCOMPARE(files(m_music), QStringList({"One/Deep/b.mp3", "Two", "d.mp3", "link.mp3", "target.mp3"}));
@@ -1528,7 +1528,7 @@ private slots:
         }
         QCOMPARE(files(m_phone).size(), 4);
         if (m_sync->files() + m_sync->undecided() > 0) {
-            QCOMPARE(m_sync->message(), QString("Zastaveno. Co se stihlo přenést, zůstalo."));
+            QCOMPARE(m_sync->message(), QString("Stopped. What was already copied stays."));
             run(decide(PhoneSync::Different, PhoneSync::NewerIsRight));
         }
         m_sync->disconnect(this);

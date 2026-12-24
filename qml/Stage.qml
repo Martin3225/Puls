@@ -221,7 +221,7 @@ Item {
                         wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignHCenter
                         color: "white"
-                        text: !root.song.youtubeId ? qsTr("Tahle skladba v sobě nemá odkaz na video") : root.film.error || qsTr("Načítám video…")
+                        text: !root.song.youtubeId ? qsTr("This song has no link to a video") : root.film.error || qsTr("Loading the video…")
                     }
                 }
             }
@@ -261,7 +261,7 @@ Item {
             x: 16
             y: 16
             icon: "back"
-            tip: qsTr("Zpět (Esc)")
+            tip: qsTr("Back (Esc)")
             onClicked: root.close()
         }
         Row {
@@ -272,7 +272,7 @@ Item {
 
             CornerButton {
                 icon: "wave"
-                tip: root.video ? qsTr("Vizualizace") : Settings.stageStyle === 0 ? qsTr("Přepnout na černou díru") : qsTr("Přepnout na obal")
+                tip: root.video ? qsTr("Visualisation") : Settings.stageStyle === 0 ? qsTr("Switch to the black hole") : qsTr("Switch to the cover")
                 onClicked: {
                     if (root.video)
                         root.video = false;
@@ -282,20 +282,20 @@ Item {
             }
             CornerButton {
                 icon: "video"
-                tip: root.video ? qsTr("Vypnout video (V)") : qsTr("Přehrát video (V)")
+                tip: root.video ? qsTr("Turn off the video (V)") : qsTr("Play the video (V)")
                 checked: root.video
                 enabled: root.video || !!root.song.youtubeId
                 onClicked: root.videoToggled()
             }
             CornerButton {
                 icon: "image"
-                tip: root.videoFills ? qsTr("Zmenšit video") : qsTr("Video přes celé okno")
+                tip: root.videoFills ? qsTr("Shrink the video") : qsTr("Video over the whole window")
                 visible: root.video
                 onClicked: root.videoFills = !root.videoFills
             }
             CornerButton {
                 icon: "fullscreen"
-                tip: qsTr("Celá obrazovka (F11)")
+                tip: qsTr("Full screen (F11)")
                 onClicked: root.toggleFullScreen()
             }
         }
@@ -339,7 +339,7 @@ Item {
                     size: 44
                     color: "white"
                     fill: "white"
-                    tip: qsTr("Předchozí")
+                    tip: qsTr("Previous")
                     onClicked: Player.previous()
                 }
                 IconButton {
@@ -349,7 +349,7 @@ Item {
                     color: "white"
                     fill: "white"
                     filled: true
-                    tip: Player.playing ? qsTr("Pozastavit") : qsTr("Přehrát")
+                    tip: Player.playing ? qsTr("Pause") : qsTr("Play")
                     onClicked: Player.toggle()
                 }
                 IconButton {
@@ -357,7 +357,7 @@ Item {
                     size: 44
                     color: "white"
                     fill: "white"
-                    tip: qsTr("Další")
+                    tip: qsTr("Next")
                     onClicked: Player.next()
                 }
             }

@@ -91,19 +91,19 @@ struct Placed
 Placed moveIntoLibrary(const QString &file, const QString &root, const QString &wanted, const QString &base)
 {
     if (!QFileInfo(root).isDir()) { // its disk is gone, and nothing may be written in its place
-        return {Downloads::tr("Složka s hudbou teď není dostupná."), {}};
+        return {Downloads::tr("The music folder is not available now."), {}};
     }
     const QString inside = Files::existingFolder(root, wanted);
     const QString folder = inside.isEmpty() ? root : root + u'/' + inside;
     if (!QDir().mkpath(folder)) {
-        return {Downloads::tr("Složka %1 nejde vytvořit.").arg(folder), {}};
+        return {Downloads::tr("The folder %1 cannot be created.").arg(folder), {}};
     }
     const QString temporary = folder + QStringLiteral("/.puls-%1.part").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
     QFile source(file);
     if (!source.copy(temporary)) {
         const QString reason = source.errorString();
         QFile::remove(temporary);
-        return {Downloads::tr("Skladba nejde uložit: %1").arg(reason), {}};
+        return {Downloads::tr("The song cannot be saved: %1").arg(reason), {}};
     }
     QSet<QString> taken;
     for (const QString &name : QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
@@ -122,7 +122,7 @@ Placed moveIntoLibrary(const QString &file, const QString &root, const QString &
         }
     }
     QFile::remove(temporary);
-    return {Downloads::tr("Skladba nejde uložit: %1").arg(QString::fromLocal8Bit(std::strerror(error))), {}};
+    return {Downloads::tr("The song cannot be saved: %1").arg(QString::fromLocal8Bit(std::strerror(error))), {}};
 }
 
 } // namespace
@@ -225,29 +225,29 @@ QVariant Downloads::data(const QModelIndex &index, int role) const
         }
         switch (item.state) {
         case Waiting:
-            return item.channel.isEmpty() ? tr("Čeká") : item.channel + tr("  ·  čeká");
+            return item.channel.isEmpty() ? tr("Waiting") : item.channel + tr("  ·  waiting");
         case Looking:
-            return tr("Zjišťuju, co je na odkazu…");
+            return tr("Checking what the link leads to…");
         case Loading:
             if (item.isList) {
                 const auto finished = std::count_if(m_items.begin(), m_items.end(), [&item](const Item &song) {
                     return song.list == item.number && song.state >= Done;
                 });
                 const auto all = std::count_if(m_items.begin(), m_items.end(), [&item](const Item &song) { return song.list == item.number; });
-                QString text = tr("Hotovo %1 z %2").arg(finished).arg(all);
-                return item.skipped ? text + tr("  ·  %1 už v knihovně je").arg(item.skipped) : text;
+                QString text = tr("%1 of %2 done").arg(finished).arg(all);
+                return item.skipped ? text + tr("  ·  %1 already in the library").arg(item.skipped) : text;
             }
             if (item.progress < 0.0) {
-                return tr("Připravuju stahování…");
+                return tr("Preparing the download…");
             }
-            return tr("Stahuju %1 %").arg(qRound(item.progress * 100.0))
-                + (item.speed > 0.0 ? tr("  ·  %1 MB/s").arg(QLocale(QLocale::Czech).toString(item.speed / 1e6, 'f', 1)) : QString());
+            return tr("Downloading %1%").arg(qRound(item.progress * 100.0))
+                + (item.speed > 0.0 ? tr("  ·  %1 MB/s").arg(QLocale().toString(item.speed / 1e6, 'f', 1)) : QString());
         case Saving:
-            return tr("Ukládám obal a údaje…");
+            return tr("Saving the cover and the details…");
         case Done:
-            return tr("Staženo  ·  %1").arg(item.folder.isEmpty() ? tr("hlavní složka") : item.folder);
+            return tr("Downloaded  ·  %1").arg(item.folder.isEmpty() ? tr("main folder") : item.folder);
         case Cancelled:
-            return tr("Zrušeno");
+            return tr("Cancelled");
         default:
             return {};
         }
@@ -375,7 +375,7 @@ int Downloads::add(const QString &text)
             return isSameVideo(item, other) && (other.state < Done || other.state == Known);
         });
         if (same != m_items.end()) {
-            emit message(same->state == Known ? tr("Tuhle skladbu už v knihovně máš") : tr("Na tomhle odkazu už pracuju"));
+            emit message(same->state == Known ? tr("You already have this song in the library") : tr("I am already working on this link"));
             continue;
         }
         item.number = ++m_lastNumber;
@@ -400,7 +400,7 @@ bool Downloads::isKnown(Item &item)
     if (item.accepted) {
         return false;
     }
-    const auto place = [](const QString &folder) { return folder.isEmpty() ? tr("v hlavní složce") : tr("ve složce %1").arg(folder); };
+    const auto place = [](const QString &folder) { return folder.isEmpty() ? tr("in the main folder") : tr("in the folder %1").arg(folder); };
     const Recording recording(item.title, item.channel, item.seconds);
     // One that is just being saved, or has been a moment ago, gets into the library with the next scan.
     for (const Item &other : m_items) {
@@ -417,7 +417,7 @@ bool Downloads::isKnown(Item &item)
         if (item.title.isEmpty()) {
             item.title = other.title;
         }
-        item.note = same ? tr("Už ji máš %1").arg(place(other.folder)) : tr("Nejspíš už ji máš: „%1“ %2").arg(other.title, place(other.folder));
+        item.note = same ? tr("You already have it %1").arg(place(other.folder)) : tr("You probably have it already: “%1” %2").arg(other.title, place(other.folder));
         return true;
     }
     const Track *same = m_library.findByYoutubeId(item.videoId);
@@ -431,7 +431,7 @@ bool Downloads::isKnown(Item &item)
     if (item.title.isEmpty()) {
         item.title = track->shownTitle();
     }
-    item.note = same ? tr("Už ji máš %1").arg(place(track->folder())) : tr("Nejspíš už ji máš: „%1“ %2").arg(track->shownTitle(), place(track->folder()));
+    item.note = same ? tr("You already have it %1").arg(place(track->folder())) : tr("You probably have it already: “%1” %2").arg(track->shownTitle(), place(track->folder()));
     return true;
 }
 
@@ -685,7 +685,7 @@ void Downloads::looked(Job &job, bool ok)
         item->picture = info.value(u"thumbnail").toString();
     }
     if (info.value(u"is_live").toBool()) {
-        setState(*item, Failed, tr("Tohle je živé vysílání, to stáhnout nejde."));
+        setState(*item, Failed, tr("This is a live stream, it cannot be downloaded."));
     } else if (!dropKnown(*item)) {
         load(*item, output);
     }
@@ -775,12 +775,12 @@ void Downloads::lookedAtList(int number, const QJsonObject &info)
                 song.state = Asking;
             }
         }
-        QString note = tr("Nových skladeb: %1").arg(fresh);
-        setState(*list, Asking, skipped ? note + tr("  ·  %1 už v knihovně je").arg(skipped) : note);
+        QString note = tr("New songs: %1").arg(fresh);
+        setState(*list, Asking, skipped ? note + tr("  ·  %1 already in the library").arg(skipped) : note);
     } else if (fresh > 0) {
         setState(*list, Loading);
     } else {
-        setState(*list, Done, skipped || !songs.empty() ? tr("Všechno už v knihovně je") : gone ? tr("Videa v playlistu už nejsou dostupná") : tr("Playlist je prázdný"));
+        setState(*list, Done, skipped || !songs.empty() ? tr("Everything is already in the library") : gone ? tr("The videos in the playlist are no longer available") : tr("The playlist is empty"));
     }
     insert(rowOf(number) + 1, std::move(songs));
 }
@@ -911,7 +911,7 @@ void Downloads::save(int number, std::shared_ptr<Job> job, const QJsonObject &in
             setState(*item, Done);
             m_library.rescan();
             if (!list) {
-                emit message(tr("Staženo: %1").arg(title));
+                emit message(tr("Downloaded: %1").arg(title));
             }
         } else {
             setState(*item, Failed, result.error);
@@ -937,15 +937,15 @@ void Downloads::finishList(int number)
             failed += song.state == Failed;
         }
     }
-    QString note = tr("Staženo %1").arg(done);
+    QString note = tr("%1 downloaded").arg(done);
     if (list->skipped) {
-        note += tr("  ·  %1 už v knihovně bylo").arg(list->skipped);
+        note += tr("  ·  %1 were already in the library").arg(list->skipped);
     }
     if (failed) {
-        note += tr("  ·  %1 se nepovedlo").arg(failed);
+        note += tr("  ·  %1 failed").arg(failed);
     }
     setState(*list, failed && !done ? Failed : Done, note);
-    emit message(tr("Playlist %1 je hotový. %2").arg(list->title, note));
+    emit message(tr("The playlist %1 is finished. %2").arg(list->title, note));
 }
 
 void Downloads::findFinished()

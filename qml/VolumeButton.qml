@@ -12,7 +12,7 @@ IconButton {
     }
 
     icon: Settings.volume === 0 ? "mute" : Settings.volume < 0.5 ? "volume-low" : "volume"
-    tip: popup.visible ? "" : qsTr("Hlasitost %1 %").arg(Math.round(Settings.volume * 100))
+    tip: popup.visible ? "" : qsTr("Volume %1%").arg(Math.round(Settings.volume * 100))
     onClicked: popup.visible ? popup.close() : popup.open()
 
     WheelSteps {

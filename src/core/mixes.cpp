@@ -2,6 +2,7 @@
 
 #include "database.h"
 #include "library.h"
+#include "moods.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -299,7 +300,7 @@ MixRules MixRules::fromJson(const QJsonObject &object)
     rules.limit = whole("limit", rules.limit, 0, kMost);
     rules.folders = list("folders");
     rules.artists = list("artists");
-    rules.moods = list("moods");
+    rules.moods = Moods::known(list("moods"));
     rules.energyFrom = part("energyFrom", rules.energyFrom);
     rules.energyTo = part("energyTo", rules.energyTo);
     rules.brightnessFrom = part("brightnessFrom", rules.brightnessFrom);

@@ -1,4 +1,5 @@
 #include "inhibition.h"
+#include "language.h"
 #include "launch.h"
 #include "mpris.h"
 #include "services.h"
@@ -67,12 +68,12 @@ void obey(Puls::Services &services, const QStringList &arguments, const QString 
 // There is no window to say it in.
 int giveUp(const QString &reason)
 {
-    const QString text = QStringLiteral("Databázi se statistikami nejde otevřít: %1.\nJe v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.")
+    const QString text = Puls::App::tr("The database with the statistics cannot be opened: %1.\nIt is in the file %2/puls.db. If you rename it, Puls starts with an empty one.")
                              .arg(reason, Puls::Paths::data());
     qCritical().noquote() << text;
     QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
                                                           QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
-    message.setArguments({QStringLiteral("Puls"), 0U, QStringLiteral("puls"), QStringLiteral("Puls se nemůže spustit"), text, QStringList(), QVariantMap(), 0});
+    message.setArguments({QStringLiteral("Puls"), 0U, QStringLiteral("puls"), Puls::App::tr("Puls cannot start"), text, QStringList(), QVariantMap(), 0});
     QDBusConnection::sessionBus().call(message, QDBus::Block, 3000);
     return 1;
 }
@@ -91,6 +92,8 @@ int main(int argc, char **argv)
     QGuiApplication::setOrganizationDomain(QStringLiteral("puls.app"));
     QGuiApplication::setDesktopFileName(QStringLiteral("puls"));
     QGuiApplication::setQuitOnLastWindowClosed(false); // the window decides itself, see Main.qml
+
+    Puls::chooseLanguage(Puls::Settings(nullptr).language());
 
     // Two of them would write into the same database. The second one hands its arguments over and
     // ends right here, before it touches anything.
@@ -116,7 +119,7 @@ int main(int argc, char **argv)
         return 1;
     }
     Puls::Mpris mpris(services);
-    Puls::Inhibition sleep(Puls::Inhibition::Sleep, QStringLiteral("Hraje hudba"), nullptr);
+    Puls::Inhibition sleep(Puls::Inhibition::Sleep, Puls::App::tr("Music is playing"), nullptr);
 
     // Closed while playing, it goes on without a window. When the music ends, so does the program.
     QTimer unneeded;

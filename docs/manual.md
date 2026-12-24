@@ -1,0 +1,88 @@
+# Puls: the manual
+
+What exactly Puls does, its keys and notes for development. For a short introduction with pictures see the [README](../README.md). [Česky](navod.md)
+
+Puls speaks English and Czech by the language of your system. You can fix one of them in Settings under Appearance.
+
+## Installation
+
+```bash
+scripts/install.sh
+```
+
+Builds the player and installs it only for you, into `~/.local`. `scripts/install.sh --remove` takes it away again; statistics and settings stay.
+
+Downloads and videos need `yt-dlp` and `deno`, synchronisation needs `rsync` and KDE Connect:
+
+```bash
+sudo pacman -S --needed yt-dlp deno rsync kdeconnect
+```
+
+## What it does
+
+- **Playback:** crossfade of 0 to 12 s, no gaps between songs, the same loudness for all songs, a queue in exactly the order in which it will play.
+- **Files from elsewhere:** open music from the file manager (Open with…), drop it on the window or run `puls file`, even with a whole folder. It plays at once and the queue goes on after it. What is outside of the music folder is not written anywhere: neither into the library nor into the statistics.
+- **Equalizer and effects:** off after the installation; turn them on with the key E, with the icon next to the volume or in Settings. There are ready profiles and your own, each with a curve of what it really does to the sound. Then there are stereo width, room reverberation, headphones like speakers and night listening. The music stays equally loud: loudness is measured before and after the change the way the ear perceives it (BS.1770), and the difference is given back as it plays. That is why there is no preamp to set.
+- **Library:** folders work as playlists. Songs are sorted by the time of the last change of the file, newest first, unless you choose otherwise. Ctrl+F shows the search and Esc closes it. Sorting and the choice between a list and covers are in the menu on the right of the tabs.
+- **Video:** songs with a link to YouTube in their metadata, or at least with the address of a thumbnail, can show the video in the place of the cover. A click enlarges it to the whole window. The sound always comes from the file on the disk.
+- **Downloads:** paste a link to a video or a playlist (Ctrl+V anywhere in the window). It saves an m4a with the whole thumbnail, title, artist, description and link. What is already in the library is skipped: Puls knows it by the link, and if there is none, by the title and the length.
+- **Statistics:** they count from the first start. A song counts as played after half of it or four minutes.
+- **Mixes:** completely random, by mood, by listening, and by your own rules.
+- **Phone:** synchronisation both ways over KDE Connect and rsync. First it shows what is going to happen, and it deletes nothing until you choose and confirm it. When a song has changed on both sides, it asks which version is right. When the sides keep songs in different folders, you choose whose arrangement is right and the other side follows it. What is only on one side can be deleted instead of copied. Every choice can be made for all songs at once, or with a click just for one. The music can be in the internal storage or on a memory card. The folder is named after the one in the computer (`Music/My songs`) until you enter another one, and when it is missing in the phone, Puls creates it if you ask for it.
+
+## Rules guarded by tests
+
+- Editing metadata, downloading and synchronising do not change the modification time of existing files.
+- The player never renames or moves files by itself. Only synchronisation repeats a move of yours on the other side.
+- Metadata is written into a copy. It replaces the original file only after its sound proves the same to the last byte.
+- What synchronisation replaces in the computer, or deletes at your wish, goes to the trash. A phone has no trash, so it always asks before deleting there.
+- With the equalizer and effects off, not a single bit of the sound changes. With them on, nothing clicks and the output never exceeds the full scale.
+- When the window is not visible or no music plays, nothing is drawn or computed. In KDE this holds for a window covered by another one too, such as a full-screen game, but the player has to be installed for that.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Space | play, pause |
+| Ctrl+→, Ctrl+← | next, previous song |
+| →, ← | move by 5 s |
+| Ctrl+Shift+C | copy the link to YouTube |
+| Ctrl+V | download the link from the clipboard |
+| Ctrl+E | edit metadata |
+| Ctrl+F | search |
+| Ctrl+↑, Ctrl+↓, wheel over the volume icon | volume |
+| E | equalizer and effects |
+| F, V, F11 | visualisation, video, full screen |
+| Esc | back |
+| Ctrl+, | settings |
+| Ctrl+Q | quit |
+
+## What is where
+
+| Place | Contents |
+| --- | --- |
+| `~/.config/puls/puls.conf` | settings |
+| `~/.local/share/puls/puls.db` | statistics, ratings, moods, mixes (SQLite) |
+| `~/.cache/puls` | small covers, can be deleted at any time |
+
+## For development
+
+C++20 and Qt 6/QML. The sound goes its own way: FFmpeg → mixer → PipeWire. Video is drawn by libmpv, metadata is read and written by TagLib.
+
+| Folder | Contents |
+| --- | --- |
+| `src/audio` | decoding, crossfade, output |
+| `src/dsp` | equalizer, effects, loudness, tempo, spectrum |
+| `src/core` | database, library, metadata, queue, mixes, statistics, comparison with the phone |
+| `src/app` | connection with the window and with other programs |
+| `qml`, `shaders` | appearance |
+| `i18n` | translations; the texts in the code are English, after changing them run `cmake --build build -t update_translations` |
+| `tests` | tests; `scripts/ui-test.sh <music folder>` drives the real window on a hidden screen, with the library `libei` also with a real mouse |
+
+```bash
+cmake -B build -G Ninja
+cmake --build build
+ctest --test-dir build
+```
+
+`PULS_HOME=/some/folder` starts the player with a separate profile and `PULS_AUDIO_OUTPUT=null` without sound.

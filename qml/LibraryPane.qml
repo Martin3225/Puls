@@ -13,47 +13,47 @@ Item {
         {
             page: "songs",
             icon: "note",
-            label: qsTr("Skladby")
+            label: qsTr("Songs")
         },
         {
             page: "folders",
             icon: "folder",
-            label: qsTr("Složky")
+            label: qsTr("Folders")
         },
         {
             page: "artists",
             icon: "artist",
-            label: qsTr("Interpreti")
+            label: qsTr("Artists")
         },
         {
             page: "mixes",
             icon: "mix",
-            label: qsTr("Mixy")
+            label: qsTr("Mixes")
         },
         {
             page: "statistics",
             icon: "stats",
-            label: qsTr("Statistiky")
+            label: qsTr("Statistics")
         },
         {
             page: "queue",
             icon: "queue",
-            label: qsTr("Fronta")
+            label: qsTr("Queue")
         },
         {
             page: "downloads",
             icon: "download",
-            label: qsTr("Stahování")
+            label: qsTr("Downloads")
         },
         {
             page: "phone",
             icon: "phone",
-            label: qsTr("Telefon")
+            label: qsTr("Phone")
         },
         {
             page: "settings",
             icon: "settings",
-            label: qsTr("Nastavení")
+            label: qsTr("Settings")
         }
     ]
 

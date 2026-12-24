@@ -69,15 +69,15 @@ Popup {
 
         onSaved: {
             root.close();
-            App.notify(qsTr("Uloženo"));
+            App.notify(qsTr("Saved"));
         }
         onFailed: message => root.error = message
     }
     FileDialog {
         id: picker
 
-        title: qsTr("Vyber obrázek")
-        nameFilters: [qsTr("Obrázky (*.jpg *.jpeg *.png *.webp)")]
+        title: qsTr("Choose a picture")
+        nameFilters: [qsTr("Pictures (*.jpg *.jpeg *.png *.webp)")]
         onAccepted: form.chooseCover(selectedFile)
     }
 
@@ -191,26 +191,26 @@ Popup {
 
                         IconButton {
                             icon: "folder"
-                            tip: qsTr("Vybrat obrázek ze souboru")
+                            tip: qsTr("Choose a picture from a file")
                             filled: true
                             onClicked: picker.open()
                         }
                         IconButton {
                             icon: "download"
-                            tip: qsTr("Stáhnout náhled z YouTube")
+                            tip: qsTr("Download the thumbnail from YouTube")
                             filled: true
                             enabled: !form.busy
                             onClicked: form.fetchCover(comment.value)
                         }
                         IconButton {
                             icon: "image"
-                            tip: qsTr("Vložit obrázek ze schránky")
+                            tip: qsTr("Paste a picture from the clipboard")
                             filled: true
                             onClicked: form.pasteCover()
                         }
                         IconButton {
                             icon: "trash"
-                            tip: qsTr("Odebrat obal")
+                            tip: qsTr("Remove the cover")
                             filled: true
                             enabled: form.cover
                             onClicked: form.removeCover()
@@ -225,12 +225,12 @@ Popup {
                     Field {
                         id: title
                         name: "title"
-                        label: qsTr("Název")
+                        label: qsTr("Title")
                     }
                     Field {
                         id: artist
                         name: "artist"
-                        label: qsTr("Interpret")
+                        label: qsTr("Artist")
                     }
                     RowLayout {
                         spacing: 12
@@ -243,7 +243,7 @@ Popup {
                         Field {
                             id: albumArtist
                             name: "albumArtist"
-                            label: qsTr("Interpret alba")
+                            label: qsTr("Album artist")
                         }
                     }
                     RowLayout {
@@ -252,12 +252,12 @@ Popup {
                         Field {
                             id: genre
                             name: "genre"
-                            label: qsTr("Žánr")
+                            label: qsTr("Genre")
                         }
                         Field {
                             id: year
                             name: "year"
-                            label: qsTr("Rok")
+                            label: qsTr("Year")
                             Layout.maximumWidth: 100
                             input.validator: RegularExpressionValidator {
                                 regularExpression: /[0-9]{0,4}/
@@ -266,7 +266,7 @@ Popup {
                         Field {
                             id: number
                             name: "trackNumber"
-                            label: qsTr("Stopa")
+                            label: qsTr("Track")
                             Layout.maximumWidth: 80
                             input.validator: RegularExpressionValidator {
                                 regularExpression: /[0-9]{0,4}/
@@ -276,13 +276,13 @@ Popup {
                     Field {
                         id: comment
                         name: "comment"
-                        label: qsTr("Komentář (odkaz na video)")
+                        label: qsTr("Comment (link to the video)")
                     }
                     Field {
                         id: moods
                         name: "moods"
                         visible: form.track > 0 // nothing about a guest is remembered
-                        label: qsTr("Nálady, oddělené čárkou (ukládají se jen do Pulsu)")
+                        label: qsTr("Moods, separated by commas (saved only in Puls)")
                     }
                 }
             }
@@ -292,18 +292,18 @@ Popup {
 
                 Label {
                     Layout.fillWidth: true
-                    text: root.error || qsTr("Datum souboru zůstane stejné.")
+                    text: root.error || qsTr("The date of the file stays the same.")
                     color: root.error ? Theme.danger : Theme.faint
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
                 }
                 PillButton {
-                    text: qsTr("Zrušit")
+                    text: qsTr("Cancel")
                     enabled: !form.busy
                     onClicked: root.close()
                 }
                 PillButton {
-                    text: form.busy ? qsTr("Pracuju…") : qsTr("Uložit")
+                    text: form.busy ? qsTr("Working…") : qsTr("Save")
                     strong: true
                     enabled: !form.busy
                     onClicked: root.save()

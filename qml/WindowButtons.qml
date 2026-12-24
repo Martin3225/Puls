@@ -14,7 +14,7 @@ Row {
         size: 32
         iconSize: 16
         icon: "minimize"
-        tip: qsTr("Minimalizovat")
+        tip: qsTr("Minimise")
         visible: !root.compact
         onClicked: root.window.showMinimized()
     }
@@ -22,7 +22,7 @@ Row {
         size: 32
         iconSize: 16
         icon: root.window.visibility === Window.Maximized ? "restore" : "maximize"
-        tip: root.window.visibility === Window.Maximized ? qsTr("Obnovit") : qsTr("Maximalizovat")
+        tip: root.window.visibility === Window.Maximized ? qsTr("Restore") : qsTr("Maximise")
         visible: !root.compact
         onClicked: root.window.visibility === Window.Maximized ? root.window.showNormal() : root.window.showMaximized()
     }
@@ -31,7 +31,7 @@ Row {
         iconSize: 16
         filled: true
         icon: "close"
-        tip: qsTr("Zavřít")
+        tip: qsTr("Close")
         onClicked: root.window.close()
     }
 }

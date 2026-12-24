@@ -138,37 +138,37 @@ Item {
         spacing: 4
 
         PillButton {
-            text: qsTr("Stáhnout všechny")
+            text: qsTr("Download all")
             strong: true
             visible: root.status === Downloads.Asking && root.isList
             onClicked: Downloads.accept(root.number)
         }
         PillButton {
-            text: qsTr("Stáhnout přesto")
+            text: qsTr("Download anyway")
             visible: root.status === Downloads.Known && hover.hovered
             onClicked: Downloads.accept(root.number)
         }
         PillButton {
-            text: qsTr("Celý playlist")
+            text: qsTr("Whole playlist")
             icon: "download"
             visible: root.listLink && !buttons.busyWithOthers
             onClicked: Downloads.addList(root.number)
         }
         IconButton {
             icon: "play"
-            tip: qsTr("Přehrát")
+            tip: qsTr("Play")
             visible: root.track > 0
             onClicked: Player.playTracks([root.track], 0)
         }
         IconButton {
             icon: "refresh"
-            tip: qsTr("Zkusit znovu")
+            tip: qsTr("Try again")
             visible: root.failed || root.status === Downloads.Cancelled
             onClicked: Downloads.retry(root.number)
         }
         IconButton {
             icon: "close"
-            tip: root.isList ? qsTr("Zrušit celý playlist") : qsTr("Zrušit")
+            tip: root.isList ? qsTr("Cancel the whole playlist") : qsTr("Cancel")
             visible: root.working || root.status === Downloads.Asking
             onClicked: Downloads.cancel(root.number)
         }

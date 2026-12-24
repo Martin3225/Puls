@@ -12,12 +12,6 @@ namespace Puls
 namespace
 {
 
-const QLocale &czech()
-{
-    static const QLocale locale(QLocale::Czech);
-    return locale;
-}
-
 constexpr int kShownSongs = 50;
 constexpr int kShownArtists = 20;
 
@@ -107,15 +101,15 @@ QString Statistics::title() const
     switch (m_period) {
     case Week:
         if (from.month() == last.month()) {
-            return QStringLiteral("%1.–%2").arg(from.day()).arg(czech().toString(last, QStringLiteral("d. MMMM yyyy")));
+            return tr("%1–%2", "days of one month").arg(from.day()).arg(QLocale().toString(last, tr("d MMMM yyyy", "date")));
         }
-        return czech().toString(from, QStringLiteral("d. MMMM")) + QStringLiteral(" – ") + czech().toString(last, QStringLiteral("d. MMMM yyyy"));
+        return QLocale().toString(from, tr("d MMMM", "date")) + QStringLiteral(" – ") + QLocale().toString(last, tr("d MMMM yyyy", "date"));
     case Month:
-        return czech().standaloneMonthName(from.month()) + u' ' + QString::number(from.year());
+        return QLocale().standaloneMonthName(from.month()) + u' ' + QString::number(from.year());
     case Year:
         return QString::number(from.year());
     default:
-        return m_first.isValid() ? tr("od %1").arg(czech().toString(m_first, QStringLiteral("d. MMMM yyyy"))) : tr("celkem");
+        return m_first.isValid() ? tr("since %1").arg(QLocale().toString(m_first, tr("d MMMM yyyy", "date"))) : tr("all time");
     }
 }
 
@@ -173,14 +167,14 @@ QVariantList Statistics::bars() const
         QString name;
         switch (m_step) {
         case BarStep::Day:
-            label = m_period == Week ? czech().standaloneDayName(bar.from.dayOfWeek(), QLocale::ShortFormat)
-                : bar.from.day() % 7 == 1  ? QStringLiteral("%1.").arg(bar.from.day())
+            label = m_period == Week ? QLocale().standaloneDayName(bar.from.dayOfWeek(), QLocale::ShortFormat)
+                : bar.from.day() % 7 == 1  ? tr("%1", "day of the month").arg(bar.from.day())
                                           : QString();
-            name = czech().toString(bar.from, QStringLiteral("dddd d. MMMM"));
+            name = QLocale().toString(bar.from, tr("dddd d MMMM", "date"));
             break;
         case BarStep::Month:
-            label = czech().standaloneMonthName(bar.from.month(), QLocale::ShortFormat);
-            name = czech().standaloneMonthName(bar.from.month()) + u' ' + QString::number(bar.from.year());
+            label = QLocale().standaloneMonthName(bar.from.month(), QLocale::ShortFormat);
+            name = QLocale().standaloneMonthName(bar.from.month()) + u' ' + QString::number(bar.from.year());
             break;
         case BarStep::Year:
             label = name = QString::number(bar.from.year());
@@ -243,7 +237,7 @@ QVariantList Statistics::hours() const
 QString Statistics::hourName(int index) const
 {
     const int hour = index % 24;
-    return tr("%1 %2–%3 h").arg(czech().standaloneDayName(index / 24 + 1)).arg(hour).arg(hour + 1);
+    return tr("%1, %2:00–%3:00").arg(QLocale().standaloneDayName(index / 24 + 1)).arg(hour).arg(hour + 1);
 }
 
 double Statistics::hourSeconds(int index) const
@@ -256,7 +250,7 @@ QString Statistics::busiest() const
     if (isEmpty()) {
         return {};
     }
-    static const std::array<QString, 7> days{tr("v pondělí"), tr("v úterý"), tr("ve středu"), tr("ve čtvrtek"), tr("v pátek"), tr("v sobotu"), tr("v neděli")};
+    static const std::array<QString, 7> days{tr("on Mondays"), tr("on Tuesdays"), tr("on Wednesdays"), tr("on Thursdays"), tr("on Fridays"), tr("on Saturdays"), tr("on Sundays")};
     std::array<double, 7> perDay{};
     std::array<double, 24> perHour{};
     for (std::size_t i = 0; i < m_report.hours.size(); ++i) {
@@ -266,9 +260,9 @@ QString Statistics::busiest() const
     const auto day = std::max_element(perDay.begin(), perDay.end()) - perDay.begin();
     const auto hour = std::max_element(perHour.begin(), perHour.end()) - perHour.begin();
     if (m_report.activeDays < 3) {
-        return tr("Nejvíc mezi %1. a %2. hodinou").arg(hour).arg(hour + 1);
+        return tr("Mostly between %1:00 and %2:00").arg(hour).arg(hour + 1);
     }
-    return tr("Nejvíc %1 a mezi %2. a %3. hodinou").arg(days[day]).arg(hour).arg(hour + 1);
+    return tr("Mostly %1 and between %2:00 and %3:00").arg(days[day]).arg(hour).arg(hour + 1);
 }
 
 void Statistics::playTop(int count) const

@@ -128,7 +128,7 @@ Item {
                 icon: "play-next"
                 size: 34
                 iconSize: 18
-                tip: qsTr("Zahrát jako další")
+                tip: qsTr("Play next")
                 visible: !root.movable
                 onClicked: App.playNext(root.trackId)
             }
@@ -136,7 +136,7 @@ Item {
                 icon: "close"
                 size: 34
                 iconSize: 16
-                tip: qsTr("Odebrat z fronty")
+                tip: qsTr("Remove from the queue")
                 visible: root.movable
                 onClicked: root.removeRequested()
             }
@@ -146,7 +146,7 @@ Item {
                 icon: "more"
                 size: 34
                 iconSize: 18
-                tip: qsTr("Další možnosti")
+                tip: qsTr("More options")
                 onClicked: root.menu.openFor(root.trackId, more)
             }
             Item {

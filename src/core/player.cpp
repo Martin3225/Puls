@@ -76,7 +76,7 @@ void Player::startEntry(const PlayQueue::Entry &wanted, double start, bool pause
         m_queue.setCurrent(entry.id);
         const PlayQueue::Entry *following = m_queue.following(false);
         if (!following) {
-            emit problem(tr("Skladbu nejde přehrát, soubor chybí."));
+            emit problem(tr("The song cannot be played, the file is missing."));
             stop();
             return;
         }
@@ -360,7 +360,7 @@ void Player::playbackFailed(std::uint64_t playback, const std::string &)
     // is enough then.
     if (playback == m_current || !m_reported.contains(failed.track)) {
         m_reported.insert(failed.track);
-        emit problem(tr("Nejde přehrát: %1").arg(failed.title));
+        emit problem(tr("Cannot play: %1").arg(failed.title));
     }
     if (playback == m_current) {
         proceed(m_queue.following(false));
@@ -430,7 +430,7 @@ void Player::reviveOutput()
         m_reviveTimer.start(m_reviveAttempt * kReviveStep);
     } else {
         pause();
-        emit problem(tr("Zvukový server PipeWire neodpovídá."));
+        emit problem(tr("The sound server PipeWire does not respond."));
     }
 }
 

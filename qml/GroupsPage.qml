@@ -71,7 +71,7 @@ Item {
                 id: find
 
                 width: parent.width
-                placeholderText: root.kind === GroupList.Folders ? qsTr("Hledat složku") : qsTr("Hledat interpreta")
+                placeholderText: root.kind === GroupList.Folders ? qsTr("Search folders") : qsTr("Search artists")
             }
         }
     }

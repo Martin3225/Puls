@@ -25,12 +25,12 @@ Item {
     readonly property int busiest: most > 0 ? bars.findIndex(bar => bar.seconds === most) : -1
 
     function tick(seconds: real): string {
-        return seconds >= 3600 ? qsTr("%1 h").arg((seconds / 3600).toLocaleString(Qt.locale("cs_CZ"), "f", 0)) : qsTr("%1 min").arg(seconds / 60);
+        return seconds >= 3600 ? qsTr("%1 h").arg((seconds / 3600).toLocaleString(Qt.locale(), "f", 0)) : qsTr("%1 min").arg(seconds / 60);
     }
 
     implicitHeight: 200
     Accessible.role: Accessible.Chart
-    Accessible.name: busiest >= 0 ? qsTr("Nejvíc: %1, %2").arg(bars[busiest].name).arg(App.longTime(most)) : ""
+    Accessible.name: busiest >= 0 ? qsTr("Most: %1, %2").arg(bars[busiest].name).arg(App.longTime(most)) : ""
 
     Repeater {
         model: root.axis ? root.lines + 1 : 1
@@ -121,7 +121,7 @@ Item {
         readonly property var bar: root.bars[root.hovered]
 
         shown: root.hovered >= 0 && bar !== undefined
-        value: bar ? (bar.seconds > 0 ? App.longTime(bar.seconds) : qsTr("nic")) : ""
+        value: bar ? (bar.seconds > 0 ? App.longTime(bar.seconds) : qsTr("nothing")) : ""
         name: bar?.name ?? ""
         at: Qt.point(root.inset + (root.hovered + 0.5) * root.slot, bar ? root.plotHeight * (1 - bar.seconds / root.ceiling) : 0)
         space: root

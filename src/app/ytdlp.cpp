@@ -14,10 +14,10 @@ namespace Puls::YtDlp
 namespace
 {
 
-QString tr(const char *text)
+struct Text
 {
-    return QCoreApplication::translate("YtDlp", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(YtDlp)
+};
 
 } // namespace
 
@@ -33,7 +33,7 @@ QString program()
 
 QString missing()
 {
-    return tr("Chybí program yt-dlp. Nainstaluješ ho v terminálu příkazem: sudo pacman -S yt-dlp deno");
+    return Text::tr("The program yt-dlp is missing. Install it in a terminal with: sudo pacman -S yt-dlp deno");
 }
 
 void start(QProcess &process, const QStringList &arguments)
@@ -65,45 +65,45 @@ QString explain(const QByteArray &errors)
         const char *meaning;
     };
     static constexpr std::array kKnown{
-        Known{"not a bot", QT_TRANSLATE_NOOP("YtDlp", "YouTube teď chce ověření, že nejsi robot. Zkus to za pár minut znovu.")},
-        Known{"HTTP Error 429", QT_TRANSLATE_NOOP("YtDlp", "Moc požadavků najednou. Zkus to za pár minut znovu.")},
-        Known{"confirm your age", QT_TRANSLATE_NOOP("YtDlp", "Video je jen pro přihlášené, protože má věkové omezení.")},
-        Known{"Premium", QT_TRANSLATE_NOOP("YtDlp", "Tohle je jen pro členy YouTube Premium.")},
-        Known{"members-only", QT_TRANSLATE_NOOP("YtDlp", "Tohle je jen pro členy kanálu.")},
-        Known{"Join this channel", QT_TRANSLATE_NOOP("YtDlp", "Tohle je jen pro členy kanálu.")},
-        Known{"rivate video", QT_TRANSLATE_NOOP("YtDlp", "Video je soukromé.")},
-        Known{"video is private", QT_TRANSLATE_NOOP("YtDlp", "Video je soukromé.")},
-        Known{"your country", QT_TRANSLATE_NOOP("YtDlp", "Video není dostupné v Česku.")},
-        Known{"geo restriction", QT_TRANSLATE_NOOP("YtDlp", "Video není dostupné v Česku.")},
-        Known{"playlist does not exist", QT_TRANSLATE_NOOP("YtDlp", "Playlist neexistuje, nebo je soukromý.")},
-        Known{"Premieres in", QT_TRANSLATE_NOOP("YtDlp", "Video ještě nezačalo.")},
-        Known{"live event will begin", QT_TRANSLATE_NOOP("YtDlp", "Video ještě nezačalo.")},
-        Known{"unavailable", QT_TRANSLATE_NOOP("YtDlp", "Video už na YouTube není.")},
-        Known{"been removed", QT_TRANSLATE_NOOP("YtDlp", "Video už na YouTube není.")},
-        Known{"been terminated", QT_TRANSLATE_NOOP("YtDlp", "Video už na YouTube není.")},
-        Known{"no longer available", QT_TRANSLATE_NOOP("YtDlp", "Video už na YouTube není.")},
-        Known{"DRM", QT_TRANSLATE_NOOP("YtDlp", "Tahle služba svoje skladby chrání, stáhnout nejdou.")},
-        Known{"Unsupported URL", QT_TRANSLATE_NOOP("YtDlp", "Z téhle stránky stahovat neumím.")},
-        Known{"is not a valid URL", QT_TRANSLATE_NOOP("YtDlp", "Tohle není platný odkaz.")},
-        Known{"HTTP Error 404", QT_TRANSLATE_NOOP("YtDlp", "Na téhle adrese nic není.")},
-        Known{"No space left", QT_TRANSLATE_NOOP("YtDlp", "Na disku už není místo.")},
-        Known{"HTTP Error 403", QT_TRANSLATE_NOOP("YtDlp", "YouTube stažení odmítl. Většinou pomůže aktualizovat yt-dlp: sudo pacman -Syu")},
+        Known{"not a bot", QT_TRANSLATE_NOOP("YtDlp", "YouTube wants proof that you are not a robot now. Try again in a few minutes.")},
+        Known{"HTTP Error 429", QT_TRANSLATE_NOOP("YtDlp", "Too many requests at once. Try again in a few minutes.")},
+        Known{"confirm your age", QT_TRANSLATE_NOOP("YtDlp", "The video is only for people who are signed in, because it is age restricted.")},
+        Known{"Premium", QT_TRANSLATE_NOOP("YtDlp", "This is only for members of YouTube Premium.")},
+        Known{"members-only", QT_TRANSLATE_NOOP("YtDlp", "This is only for members of the channel.")},
+        Known{"Join this channel", QT_TRANSLATE_NOOP("YtDlp", "This is only for members of the channel.")},
+        Known{"rivate video", QT_TRANSLATE_NOOP("YtDlp", "The video is private.")},
+        Known{"video is private", QT_TRANSLATE_NOOP("YtDlp", "The video is private.")},
+        Known{"your country", QT_TRANSLATE_NOOP("YtDlp", "The video is not available in your country.")},
+        Known{"geo restriction", QT_TRANSLATE_NOOP("YtDlp", "The video is not available in your country.")},
+        Known{"playlist does not exist", QT_TRANSLATE_NOOP("YtDlp", "The playlist does not exist or is private.")},
+        Known{"Premieres in", QT_TRANSLATE_NOOP("YtDlp", "The video has not started yet.")},
+        Known{"live event will begin", QT_TRANSLATE_NOOP("YtDlp", "The video has not started yet.")},
+        Known{"unavailable", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube.")},
+        Known{"been removed", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube.")},
+        Known{"been terminated", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube.")},
+        Known{"no longer available", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube.")},
+        Known{"DRM", QT_TRANSLATE_NOOP("YtDlp", "This service protects its songs, they cannot be downloaded.")},
+        Known{"Unsupported URL", QT_TRANSLATE_NOOP("YtDlp", "I cannot download from this site.")},
+        Known{"is not a valid URL", QT_TRANSLATE_NOOP("YtDlp", "This is not a valid link.")},
+        Known{"HTTP Error 404", QT_TRANSLATE_NOOP("YtDlp", "There is nothing at this address.")},
+        Known{"No space left", QT_TRANSLATE_NOOP("YtDlp", "There is no space left on the disk.")},
+        Known{"HTTP Error 403", QT_TRANSLATE_NOOP("YtDlp", "YouTube refused the download. Updating yt-dlp usually helps: sudo pacman -Syu")},
         Known{"Requested format is not available",
-              QT_TRANSLATE_NOOP("YtDlp", "Není tu zvuk, který by šel stáhnout. Většinou pomůže aktualizovat yt-dlp: sudo pacman -Syu")},
-        Known{"Failed to resolve", QT_TRANSLATE_NOOP("YtDlp", "Nejde se připojit k internetu.")},
-        Known{"Name or service not known", QT_TRANSLATE_NOOP("YtDlp", "Nejde se připojit k internetu.")},
-        Known{"name resolution", QT_TRANSLATE_NOOP("YtDlp", "Nejde se připojit k internetu.")},
-        Known{"Network is unreachable", QT_TRANSLATE_NOOP("YtDlp", "Nejde se připojit k internetu.")},
-        Known{"timed out", QT_TRANSLATE_NOOP("YtDlp", "Server neodpovídá. Zkus to za chvíli znovu.")},
-        Known{"ffmpeg", QT_TRANSLATE_NOOP("YtDlp", "Chybí program ffmpeg. Nainstaluješ ho příkazem: sudo pacman -S ffmpeg")},
+              QT_TRANSLATE_NOOP("YtDlp", "There is no sound here to download. Updating yt-dlp usually helps: sudo pacman -Syu")},
+        Known{"Failed to resolve", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
+        Known{"Name or service not known", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
+        Known{"name resolution", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
+        Known{"Network is unreachable", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
+        Known{"timed out", QT_TRANSLATE_NOOP("YtDlp", "The server does not respond. Try again in a while.")},
+        Known{"ffmpeg", QT_TRANSLATE_NOOP("YtDlp", "The program ffmpeg is missing. Install it with: sudo pacman -S ffmpeg")},
     };
     for (const Known &known : kKnown) {
         if (last.contains(QLatin1StringView(known.part), Qt::CaseInsensitive)) {
-            return tr(known.meaning);
+            return Text::tr(known.meaning);
         }
     }
     if (last.isEmpty()) {
-        return tr("yt-dlp skončil s chybou a neřekl jakou.");
+        return Text::tr("yt-dlp ended with an error and did not say which.");
     }
     return last.size() > 220 ? last.first(219) + u'…' : last;
 }

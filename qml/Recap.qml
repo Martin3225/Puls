@@ -241,7 +241,7 @@ Item {
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 30
-                    text: root.yearly ? qsTr("Tvůj rok") : qsTr("Tvůj měsíc")
+                    text: root.yearly ? qsTr("Your year") : qsTr("Your month")
                 }
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -252,7 +252,7 @@ Item {
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 30
-                    text: qsTr("v hudbě")
+                    text: qsTr("in music")
                 }
             }
         }
@@ -274,7 +274,7 @@ Item {
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 26
-                    text: qsTr("Hudba ti hrála")
+                    text: qsTr("Your music played for")
                 }
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -289,9 +289,9 @@ Item {
                     text: {
                         const days = stats.seconds / 86400;
                         if (days >= 1)
-                            return qsTr("Celkem %1 bez jediné přestávky").arg(App.plural(Math.round(days), qsTr("den"), qsTr("dny"), qsTr("dní")));
-                        return qsTr("%1 a %2").arg(App.plural(stats.plays, qsTr("přehrání"), qsTr("přehrání"), qsTr("přehrání")))
-                                              .arg(App.plural(stats.songs, qsTr("různá skladba"), qsTr("různé skladby"), qsTr("různých skladeb")));
+                            return qsTr("That is %Ln day(s) without a single break", "", Math.round(days));
+                        return qsTr("%1 and %2").arg(qsTr("%Ln play(s)", "", stats.plays))
+                                              .arg(qsTr("%Ln different song(s)", "", stats.songs));
                     }
                 }
             }
@@ -326,7 +326,7 @@ Item {
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 26
-                    text: root.yearly ? qsTr("Skladba roku") : qsTr("Skladba měsíce")
+                    text: root.yearly ? qsTr("Song of the year") : qsTr("Song of the month")
                 }
                 Picture {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -356,7 +356,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         topPadding: 10 * root.unit
                         size: 22
-                        text: App.plural(Math.round((song.best.plays ?? 0) * song.shown), qsTr("přehrání"), qsTr("přehrání"), qsTr("přehrání")) + "  ·  "
+                        text: qsTr("%Ln play(s)", "", Math.round((song.best.plays ?? 0) * song.shown)) + "  ·  "
                               + App.longTime(song.best.seconds ?? 0)
                     }
                 }
@@ -482,7 +482,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 34
                     font.weight: Font.Bold
-                    text: qsTr("Nejhranější skladby")
+                    text: qsTr("Most played songs")
                 }
                 RankList {
                     entries: stats.topSongs.slice(0, 5)
@@ -508,7 +508,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 34
                     font.weight: Font.Bold
-                    text: qsTr("Nejhranější interpreti")
+                    text: qsTr("Most played artists")
                 }
                 RankList {
                     entries: stats.topArtists.slice(0, 5)
@@ -548,8 +548,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 22
                     opacity: when.shown
-                    text: stats.longestStreak >= 2 ? qsTr("Nejvíc %1 v řadě s hudbou").arg(App.plural(stats.longestStreak, qsTr("den"), qsTr("dny"), qsTr("dní")))
-                                                   : qsTr("S hudbou: %1").arg(App.plural(stats.activeDays, qsTr("den"), qsTr("dny"), qsTr("dní")))
+                    text: stats.longestStreak >= 2 ? qsTr("Up to %Ln day(s) in a row with music", "", stats.longestStreak)
+                                                   : qsTr("Music on %Ln day(s)", "", stats.activeDays)
                 }
             }
         }
@@ -573,13 +573,12 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 92
                     font.weight: Font.Bold
-                    text: Math.round(stats.added * fresh.shown).toLocaleString(Qt.locale("cs_CZ"), "f", 0)
+                    text: Math.round(stats.added * fresh.shown).toLocaleString(Qt.locale(), "f", 0)
                 }
                 Words {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 24
-                    text: App.plural(stats.added, qsTr("nová skladba v knihovně"), qsTr("nové skladby v knihovně"), qsTr("nových skladeb v knihovně"))
-                             .replace(/^[\d\s]+/, "")
+                    text: qsTr("new song(s) in the library", "", stats.added)
                 }
                 Picture {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -592,7 +591,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, root.width * 0.86)
                     size: 24
-                    text: qsTr("Z nich nejvíc hrála %1").arg(fresh.found.title ?? "")
+                    text: qsTr("You played %1 the most of them").arg(fresh.found.title ?? "")
                     visible: !!fresh.found.track
                 }
             }
@@ -636,13 +635,13 @@ Item {
                     spacing: parent.wide ? 14 : 10
 
                     PillButton {
-                        text: qsTr("Uložit obrázek")
+                        text: qsTr("Save a picture")
                         icon: "save"
                         strong: true
                         onClicked: poster.save()
                     }
                     PillButton {
-                        text: qsTr("Pustit nejhranější")
+                        text: qsTr("Play the most played")
                         icon: "play"
                         onClicked: {
                             stats.playTop(50);
@@ -650,12 +649,12 @@ Item {
                         }
                     }
                     PillButton {
-                        text: qsTr("Ještě jednou")
+                        text: qsTr("Once more")
                         icon: "restore"
                         onClicked: root.go(-root.card)
                     }
                     PillButton {
-                        text: qsTr("Zavřít")
+                        text: qsTr("Close")
                         icon: "close"
                         onClicked: root.close()
                     }
@@ -737,7 +736,7 @@ Item {
         anchors.top: parent.top
         anchors.margins: 10
         icon: "close"
-        tip: qsTr("Zavřít (Esc)")
+        tip: qsTr("Close (Esc)")
         color: "white"
         fill: "white"
         onClicked: root.close()

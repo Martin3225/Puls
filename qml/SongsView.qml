@@ -10,7 +10,7 @@ Item {
     required property SongMenu menu
     property bool grid: Settings.grid
     property bool showPlays: false
-    property string emptyText: qsTr("Nic tu není")
+    property string emptyText: qsTr("There is nothing here")
     property real topMargin: 4
     property real covered: 0 // so much of the top is under the header just now
     readonly property Flickable flick: grid ? tiles.item as Flickable : rows.item as Flickable

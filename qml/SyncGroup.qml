@@ -18,27 +18,27 @@ Rectangle {
     readonly property var words: {
         switch (kind) {
         case PhoneSync.ToPhone:
-            return ["computer", qsTr("Jen v počítači"), "", [[PhoneSync.ComputerIsRight, qsTr("Zkopírovat do telefonu")], [PhoneSync.PhoneIsRight, qsTr("Smazat z počítače")]]];
+            return ["computer", qsTr("Only in the computer"), "", [[PhoneSync.ComputerIsRight, qsTr("Copy to the phone")], [PhoneSync.PhoneIsRight, qsTr("Delete from the computer")]]];
         case PhoneSync.ToComputer:
-            return ["phone", qsTr("Jen v telefonu"), "", [[PhoneSync.PhoneIsRight, qsTr("Zkopírovat do počítače")], [PhoneSync.ComputerIsRight, qsTr("Smazat z telefonu")]]];
+            return ["phone", qsTr("Only in the phone"), "", [[PhoneSync.PhoneIsRight, qsTr("Copy to the computer")], [PhoneSync.ComputerIsRight, qsTr("Delete from the phone")]]];
         case PhoneSync.ChangedHere:
-            return ["edit", qsTr("Upravené v počítači"), qsTr("Nahradí starší verzi v telefonu"), []];
+            return ["edit", qsTr("Edited in the computer"), qsTr("They replace the older version in the phone"), []];
         case PhoneSync.ChangedThere:
-            return ["edit", qsTr("Upravené v telefonu"), qsTr("Nahradí starší verzi v počítači, ta se přesune do koše"), []];
+            return ["edit", qsTr("Edited in the phone"), qsTr("They replace the older version in the computer, which goes to the trash"), []];
         case PhoneSync.MovedHere:
-            return ["folder", qsTr("Přesunuté v počítači"), qsTr("V telefonu jsou pořád tam, kde byly"), [[PhoneSync.ComputerIsRight, qsTr("Přesunout i v telefonu")], [PhoneSync.PhoneIsRight, qsTr("Vrátit v počítači")]]];
+            return ["folder", qsTr("Moved in the computer"), qsTr("In the phone they are still where they were"), [[PhoneSync.ComputerIsRight, qsTr("Move in the phone too")], [PhoneSync.PhoneIsRight, qsTr("Move back in the computer")]]];
         case PhoneSync.MovedThere:
-            return ["folder", qsTr("Přesunuté v telefonu"), qsTr("V počítači jsou pořád tam, kde byly"), [[PhoneSync.PhoneIsRight, qsTr("Přesunout i v počítači")], [PhoneSync.ComputerIsRight, qsTr("Vrátit v telefonu")]]];
+            return ["folder", qsTr("Moved in the phone"), qsTr("In the computer they are still where they were"), [[PhoneSync.PhoneIsRight, qsTr("Move in the computer too")], [PhoneSync.ComputerIsRight, qsTr("Move back in the phone")]]];
         case PhoneSync.Elsewhere:
-            return ["folder", qsTr("Každý je má jinde"), qsTr("Stejné skladby, ale v jiné složce. Které uspořádání je správné?"), [[PhoneSync.LeaveAlone, qsTr("Nechat")], [PhoneSync.ComputerIsRight, qsTr("Podle počítače")], [PhoneSync.PhoneIsRight, qsTr("Podle telefonu")]]];
+            return ["folder", qsTr("In different places"), qsTr("The same songs, but in another folder. Which arrangement is right?"), [[PhoneSync.LeaveAlone, qsTr("Leave alone")], [PhoneSync.ComputerIsRight, qsTr("As in the computer")], [PhoneSync.PhoneIsRight, qsTr("As in the phone")]]];
         case PhoneSync.GoneHere:
-            return ["trash", qsTr("Zmizely z počítače"), qsTr("Naposledy byly na obou místech, teď už jen v telefonu"), [[PhoneSync.PhoneIsRight, qsTr("Vrátit do počítače")], [PhoneSync.ComputerIsRight, qsTr("Smazat i z telefonu")]]];
+            return ["trash", qsTr("Gone from the computer"), qsTr("Last time they were in both places, now only in the phone"), [[PhoneSync.PhoneIsRight, qsTr("Return to the computer")], [PhoneSync.ComputerIsRight, qsTr("Delete from the phone too")]]];
         case PhoneSync.GoneThere:
-            return ["trash", qsTr("Zmizely z telefonu"), qsTr("Naposledy byly na obou místech, teď už jen v počítači"), [[PhoneSync.ComputerIsRight, qsTr("Vrátit do telefonu")], [PhoneSync.PhoneIsRight, qsTr("Smazat i z počítače")]]];
+            return ["trash", qsTr("Gone from the phone"), qsTr("Last time they were in both places, now only in the computer"), [[PhoneSync.ComputerIsRight, qsTr("Return to the phone")], [PhoneSync.PhoneIsRight, qsTr("Delete from the computer too")]]];
         case PhoneSync.Different:
-            return ["warning", qsTr("Rozdílné verze"), qsTr("Na každé straně je jiná a nejde poznat, která je ta správná"), [[PhoneSync.LeaveAlone, qsTr("Nechat každou, jak je")], [PhoneSync.NewerIsRight, qsTr("Použít novější")], [PhoneSync.ComputerIsRight, qsTr("Použít tu z počítače")], [PhoneSync.PhoneIsRight, qsTr("Použít tu z telefonu")]]];
+            return ["warning", qsTr("Different versions"), qsTr("Each side has another one and there is no telling which is right"), [[PhoneSync.LeaveAlone, qsTr("Leave both as they are")], [PhoneSync.NewerIsRight, qsTr("Use the newer one")], [PhoneSync.ComputerIsRight, qsTr("Use the one from the computer")], [PhoneSync.PhoneIsRight, qsTr("Use the one from the phone")]]];
         default:
-            return ["warning", qsTr("Vynechané"), qsTr("Synchronizace je nechá, jak jsou"), []];
+            return ["warning", qsTr("Left out"), qsTr("Synchronisation leaves them as they are"), []];
         }
     }
     readonly property var options: words[3].map(([value, text]) => ({
@@ -101,7 +101,7 @@ Rectangle {
                 }
             }
             Label {
-                text: App.plural(root.modelData.files, qsTr("soubor"), qsTr("soubory"), qsTr("souborů")) + (root.modelData.bytes > 0 ? " · " + App.size(root.modelData.bytes) : "")
+                text: qsTr("%Ln file(s)", "", root.modelData.files) + (root.modelData.bytes > 0 ? " · " + App.size(root.modelData.bytes) : "")
                 color: Theme.dim
                 font.pixelSize: 13
             }
@@ -125,7 +125,7 @@ Rectangle {
         }
         Label {
             Layout.fillWidth: true
-            text: qsTr("Kliknutím na skladbu vybereš něco jiného jen pro ni")
+            text: qsTr("Click a song to choose something else just for it")
             color: Theme.dim
             font.pixelSize: 13
             wrapMode: Text.Wrap
@@ -186,7 +186,7 @@ Rectangle {
             }
         }
         Label {
-            text: root.options.length > 0 ? qsTr("a další, pro ty platí společná volba") : qsTr("a další")
+            text: root.options.length > 0 ? qsTr("and more, the common choice applies to those") : qsTr("and more")
             color: Theme.dim
             font.pixelSize: 13
             visible: root.open && root.modelData.files > root.modelData.names.length

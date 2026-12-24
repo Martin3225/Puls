@@ -250,7 +250,7 @@ private slots:
         QCOMPARE(m_downloads->add("https://youtu.be/another0001 https://youtu.be/another0002 https://youtu.be/another0003"), 3);
         QTRY_COMPARE_WITH_TIMEOUT(m_downloads->pending(), 0, 10000);
         QCOMPARE(state(0), int(Downloads::Known)); // the same words and nearly the same length
-        QVERIFY2(at(0, Downloads::DetailRole).toString().contains("ve složce Alan"), qPrintable(at(0, Downloads::DetailRole).toString()));
+        QVERIFY2(at(0, Downloads::DetailRole).toString().contains("in the folder Alan"), qPrintable(at(0, Downloads::DetailRole).toString()));
         QCOMPARE(state(1), int(Downloads::Done)); // another version
         QCOMPARE(state(2), int(Downloads::Done)); // much longer
     }
@@ -371,7 +371,7 @@ private slots:
         QCOMPARE(QSet<int>({state(0), state(1)}), QSet<int>({Downloads::Done, Downloads::Known}));
         QCOMPARE(files().size(), 2);
         const int known = state(0) == Downloads::Known ? 0 : 1;
-        QVERIFY(at(known, Downloads::DetailRole).toString().startsWith("Nejspíš už ji máš: „"));
+        QVERIFY(at(known, Downloads::DetailRole).toString().startsWith("You probably have it already: “"));
         m_downloads->accept(number(known)); // unless both of them are wanted
         QTRY_COMPARE_WITH_TIMEOUT(state(known), int(Downloads::Done), 10000);
         QCOMPARE(files().size(), 3);
@@ -387,7 +387,7 @@ private slots:
         putSong("Rock/later.m4a", {.title = "Whatever", .comment = "https://www.youtube.com/watch?v=laterson001"});
         m_downloads->retry(number(0));
         QTRY_COMPARE_WITH_TIMEOUT(state(0), int(Downloads::Known), 10000);
-        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("Už ji máš ve složce Rock"));
+        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("You already have it in the folder Rock"));
         QCOMPARE(files().size(), 1);
 
         // Or two rows are after the same video at the same time.
@@ -436,7 +436,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(at(0, Downloads::ProgressRole).toDouble() > 0.9, 10000);
         QVERIFY(QDir().rename(m_music, m_music + "-away"));
         QTRY_COMPARE_WITH_TIMEOUT(state(0), int(Downloads::Failed), 10000);
-        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("Složka s hudbou teď není dostupná."));
+        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("The music folder is not available now."));
         QVERIFY(!QDir(m_music).exists()); // nothing may be put where the disk used to be
         QTRY_VERIFY(!m_library->isAvailable());
         m_downloads->retry(number(0));
@@ -466,7 +466,7 @@ private slots:
         offer(slow);
         m_downloads->add("https://youtu.be/slowsong001");
         QTRY_VERIFY_WITH_TIMEOUT(at(0, Downloads::ProgressRole).toDouble() > 0.9, 10000);
-        QVERIFY(at(0, Downloads::DetailRole).toString().startsWith("Stahuju"));
+        QVERIFY(at(0, Downloads::DetailRole).toString().startsWith("Downloading"));
         m_downloads->cancel(number(0));
         QCOMPARE(state(0), int(Downloads::Cancelled));
         QCOMPARE(leftovers(), 0);
@@ -497,8 +497,8 @@ private slots:
         m_downloads->add("https://youtu.be/private0001 https://youtu.be/missing0001");
         QTRY_COMPARE_WITH_TIMEOUT(m_downloads->pending(), 0, 10000);
         QCOMPARE(state(0), int(Downloads::Failed));
-        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("Video je soukromé."));
-        QCOMPARE(at(1, Downloads::DetailRole).toString(), QString("Video už na YouTube není."));
+        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("The video is private."));
+        QCOMPARE(at(1, Downloads::DetailRole).toString(), QString("The video is no longer on YouTube."));
         QCOMPARE(files(), QStringList());
 
         const QByteArray program = qgetenv("PULS_YTDLP");
@@ -578,7 +578,7 @@ private slots:
         }
         m_downloads->clearFinished();
         finish();
-        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("Všechno už v knihovně je"));
+        QCOMPARE(at(0, Downloads::DetailRole).toString(), QString("Everything is already in the library"));
         QCOMPARE(files(), first);
     }
 
@@ -590,7 +590,7 @@ private slots:
         m_settings->setDownloadFolder("locked");
         m_downloads->add("https://youtu.be/nowrite0001");
         QTRY_COMPARE_WITH_TIMEOUT(state(0), int(Downloads::Failed), 10000);
-        QVERIFY(at(0, Downloads::DetailRole).toString().startsWith("Skladba nejde uložit"));
+        QVERIFY(at(0, Downloads::DetailRole).toString().startsWith("The song cannot be saved"));
         QFile::setPermissions(m_music + "/locked", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QCOMPARE(files(), QStringList());
     }

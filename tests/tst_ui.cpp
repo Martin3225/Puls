@@ -1,6 +1,7 @@
 // Drives the real window with a mouse and a keyboard. Needs a compositor with OpenGL; see
 // scripts/ui-test.sh, which provides one that nobody sees.
 #include "core/tagio.h"
+#include "language.h"
 #include "launch.h"
 #include "mpris.h"
 #include "services.h"
@@ -332,7 +333,7 @@ private:
             std::sort(values.begin(), values.end());
             return QStringLiteral("%1 / %2 / %3").arg(values[values.size() / 2], 0, 'f', 2).arg(values[values.size() * 95 / 100], 0, 'f', 2).arg(values.back(), 0, 'f', 2);
         };
-        fprintf(stderr, "BENCH %s: %zu obrázků za %d ms; medián / 95 %% / nejhorší v ms: příprava %s, kreslení %s, grafika %s\n", what, drawn.size(), duration,
+        fprintf(stderr, "BENCH %s: %zu frames in %d ms; median / 95 %% / worst in ms: preparing %s, drawing %s, graphics %s\n", what, drawn.size(), duration,
                 qPrintable(summary(synced)), qPrintable(summary(drawn)), qPrintable(summary(graphics)));
     }
 
@@ -495,7 +496,7 @@ private slots:
     {
         const Settings &settings = m_services->settings;
         m_services->settings.setVolume(0.5);
-        const QQuickItem *button = find("Hlasitost 50 %");
+        const QQuickItem *button = find("Volume 50%");
         QVERIFY(button);
         const QPoint icon = centre(button);
         turnWheel(120, icon);
@@ -535,13 +536,13 @@ private slots:
             QTest::qWait(150);
         };
         QVERIFY(!sound.isActive()); // nobody has asked for it yet
-        QVERIFY(click("Ekvalizér a efekty (E)"));
+        QVERIFY(click("Equalizer and effects (E)"));
         QTest::qWait(300);
-        QVERIFY(named("Ekvalizér"));
+        QVERIFY(named("Equalizer"));
         QVERIFY(!named("62 Hz")->isEnabled());
-        press(named("Ekvalizér"));
+        press(named("Equalizer"));
         QVERIFY(settings.equalizer());
-        QVERIFY(click("Rovný"));
+        QVERIFY(click("Flat"));
         QTest::qWait(200);
         QVERIFY(click("BASS+ (Peace)"));
         QTest::qWait(300);
@@ -563,21 +564,21 @@ private slots:
         QVERIFY(sound.isChanged());
         QTest::qWait(100);
         picture("71-equalizer-changed");
-        QVERIFY(click("Název profilu"));
+        QVERIFY(click("Name of the profile"));
         for (const char letter : {'e', 'f', 'v'}) { // letters that are shortcuts elsewhere
             QTest::keyClick(m_window, letter);
         }
         QCOMPARE(typed(), QString("efv"));
-        QVERIFY(click("Uložit profil"));
+        QVERIFY(click("Save the profile"));
         QVERIFY(sound.isOwn() && !sound.isChanged());
         QCOMPARE(sound.profileName(), QString("efv"));
-        QVERIFY(click("Smazat profil"));
+        QVERIFY(click("Delete the profile"));
         QTest::qWait(300);
-        QVERIFY(click("Smazat"));
+        QVERIFY(click("Delete"));
         QTest::qWait(300);
         QCOMPARE(sound.profile(), QString("flat"));
 
-        press(named("Noční poslech"));
+        press(named("Night listening"));
         QVERIFY(settings.night());
         const QSize before = m_window->size();
         m_window->resize(380, 520);
@@ -589,11 +590,11 @@ private slots:
         settings.setEqualizer(false);
         QVERIFY(!sound.isActive());
         QTest::keyClick(m_window, Qt::Key_Escape);
-        QTRY_VERIFY(!named("Noční poslech"));
+        QTRY_VERIFY(!named("Night listening"));
         QTest::keyClick(m_window, Qt::Key_E);
-        QTRY_VERIFY(named("Noční poslech"));
+        QTRY_VERIFY(named("Night listening"));
         QTest::keyClick(m_window, Qt::Key_Escape);
-        QTRY_VERIFY(!named("Noční poslech"));
+        QTRY_VERIFY(!named("Night listening"));
     }
 
     // Fingers move the list by exactly as much as they move themselves.
@@ -646,7 +647,7 @@ private slots:
         QTRY_COMPARE(place(), from);
 
         m_services->settings.setVolume(1.0);
-        const QQuickItem *button = find("Hlasitost 100 %");
+        const QQuickItem *button = find("Volume 100%");
         QVERIFY(button);
         QVERIFY(turnRealWheel(centre(button), -120, 4));
         QCOMPARE(m_services->settings.volume(), 0.8);
@@ -728,16 +729,16 @@ private slots:
         QCOMPARE(typed(), QString("v f/x "));
         QVERIFY(m_services->player.isPlaying());
         QVERIFY(m_services->player.position() - before < 2.0);
-        QVERIFY(!find("Zpět (Esc)"));
+        QVERIFY(!find("Back (Esc)"));
         QTest::keyClick(m_window, Qt::Key_Escape);
-        QVERIFY(click("Zobrazení a řazení"));
+        QVERIFY(click("View and sorting"));
         QTest::qWait(200);
         picture("04-view-menu");
-        QVERIFY(click("Seznam"));
+        QVERIFY(click("List"));
         QTRY_VERIFY(!m_services->settings.grid());
         picture("04-list");
-        QVERIFY(click("Zobrazení a řazení"));
-        QVERIFY(click("Obaly"));
+        QVERIFY(click("View and sorting"));
+        QVERIFY(click("Covers"));
         QTRY_VERIFY(m_services->settings.grid());
     }
 
@@ -748,8 +749,8 @@ private slots:
             const QQuickItem *item = find(name);
             return item ? item->mapToScene({0, 0}).y() : -1.0;
         };
-        const auto top = [&] { return box(QString("Hledat v %1 skladbách").arg(m_services->library.count())); };
-        QVERIFY(click("Skladby"));
+        const auto top = [&] { return box(QString("Search %1 songs").arg(m_services->library.count())); };
+        QVERIFY(click("Songs"));
         QQuickItem *view = list();
         QVERIFY(view);
         const auto place = [view] { return view->property("contentY").toDouble() - view->property("originY").toDouble(); };
@@ -793,34 +794,34 @@ private slots:
         QCOMPARE(top(), -1.0);
         turnWheel(2400);
         // A mix keeps its heading, which comes back as one scrolls up; the box is below it.
-        QVERIFY(click("Mixy"));
-        QVERIFY(click("Čistá náhoda"));
-        QTRY_VERIFY(box("Zpět") >= 56);
+        QVERIFY(click("Mixes"));
+        QVERIFY(click("Completely random"));
+        QTRY_VERIFY(box("Back") >= 56);
         QTest::qWait(400);
-        const double heading = box("Zpět");
-        QCOMPARE(box("Hledat"), -1.0);
+        const double heading = box("Back");
+        QCOMPARE(box("Search"), -1.0);
         turnWheel(-480);
-        QTRY_COMPARE(box("Zpět"), -1.0);
+        QTRY_COMPARE(box("Back"), -1.0);
         turnWheel(120);
-        QTRY_COMPARE(box("Zpět"), heading);
+        QTRY_COMPARE(box("Back"), heading);
         QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
-        QTRY_VERIFY(box("Hledat") > heading + 30);
+        QTRY_VERIFY(box("Search") > heading + 30);
         QTest::qWait(300);
         picture("19-search-mix");
         QTest::keyClick(m_window, Qt::Key_Escape);
-        QTRY_COMPARE(box("Hledat"), -1.0);
-        QVERIFY(click("Zpět"));
+        QTRY_COMPARE(box("Search"), -1.0);
+        QVERIFY(click("Back"));
         // Folders have a box of their own.
-        QVERIFY(click("Složky"));
+        QVERIFY(click("Folders"));
         QTest::qWait(300);
-        QCOMPARE(box("Hledat složku"), -1.0);
+        QCOMPARE(box("Search folders"), -1.0);
         QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
-        QTRY_VERIFY(box("Hledat složku") >= 56);
-        QVERIFY(click("Skladby"));
-        QVERIFY(click("Složky"));
+        QTRY_VERIFY(box("Search folders") >= 56);
+        QVERIFY(click("Songs"));
+        QVERIFY(click("Folders"));
         QTest::qWait(300);
-        QCOMPARE(box("Hledat složku"), -1.0); // left empty, so it is closed
-        QVERIFY(click("Skladby"));
+        QCOMPARE(box("Search folders"), -1.0); // left empty, so it is closed
+        QVERIFY(click("Songs"));
     }
 
     // The queue opens where the music is, every time, and a button leads back to it.
@@ -832,7 +833,7 @@ private slots:
         }
         QVERIFY(tracks.size() > 25);
         m_services->player.playTracks(tracks, 2);
-        QVERIFY(click("Fronta"));
+        QVERIFY(click("Queue"));
         const auto place = [this] { // of the current row, below the top of the list
             const QQuickItem *view = list();
             return view->property("originY").toDouble() + m_services->queue.currentIndex() * 62 - view->property("contentY").toDouble();
@@ -843,9 +844,9 @@ private slots:
         m_services->player.next();
         QTest::qWait(700);
         QVERIFY(inSight());
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
         m_services->player.playRow(20);
-        QVERIFY(click("Fronta"));
+        QVERIFY(click("Queue"));
         QTRY_VERIFY(inSight());
         picture("07-queue-later");
         QTest::mouseMove(m_window, QPoint(300, 400));
@@ -855,15 +856,15 @@ private slots:
         QTest::qWait(500);
         QVERIFY(!inSight());
         picture("07-queue-button");
-        QVERIFY(click("Přejít na skladbu, která hraje"));
+        QVERIFY(click("Go to the song that is playing"));
         QTRY_VERIFY(inSight());
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
         QTest::qWait(300);
         QTest::mouseMove(m_window, QPoint(300, 400));
         list()->setProperty("contentY", list()->property("contentHeight").toDouble() - list()->height());
         const Track *first = m_services->library.track(SongList::everything(m_services->settings.sort(), m_services->settings.ascending()).constFirst());
         m_services->player.playTracks({first->id}, 0);
-        QVERIFY(click("Přejít na skladbu, která hraje"));
+        QVERIFY(click("Go to the song that is playing"));
         QTRY_VERIFY(list()->property("contentY").toDouble() < 1.0);
     }
 
@@ -892,20 +893,20 @@ private slots:
             return found;
         };
         m_services->player.playTracks(songs, 0);
-        QVERIFY(click("Přehrát video (V)"));
+        QVERIFY(click("Play the video (V)"));
         QTRY_COMPARE(films().size(), 1);
         QQuickItem *film = films().constFirst();
         QTRY_VERIFY2_WITH_TIMEOUT(film->property("ready").toBool(), qPrintable(film->property("error").toString()), 15000);
         QTest::qWait(500);
-        QVERIFY(!find("Zpět (Esc)")); // no other view
-        QVERIFY(find("Vypnout video (V)"));
+        QVERIFY(!find("Back (Esc)")); // no other view
+        QVERIFY(find("Turn off the video (V)"));
         const double left = film->mapToScene({0, 0}).x();
         QVERIFY(left > m_window->width() / 2.0);
         const double small = film->width();
         picture("60-video-in-place");
         const QPoint middle = centre(film);
         QTest::mouseClick(m_window, Qt::LeftButton, {}, middle);
-        QTRY_VERIFY(find("Zpět (Esc)"));
+        QTRY_VERIFY(find("Back (Esc)"));
         QTest::qWait(500);
         QCOMPARE(films(), QList{film}); // still the same, nothing has been loaded again
         QVERIFY(film->property("ready").toBool());
@@ -944,22 +945,22 @@ private slots:
         const QString music = library.root();
         library.setRoot("/nowhere");
         QTRY_VERIFY(!library.isAvailable() && !library.isScanning());
-        QTRY_VERIFY(find("Složka s hudbou teď není dostupná."));
+        QTRY_VERIFY(find("The music folder is not available now."));
         picture("17-no-music");
         library.setRoot(music);
         QTRY_VERIFY(library.isAvailable() && !library.isScanning());
-        QTRY_VERIFY(!find("Složka s hudbou teď není dostupná."));
+        QTRY_VERIFY(!find("The music folder is not available now."));
     }
 
     void pages()
     {
-        for (const auto &[name, file] : {std::pair("Složky", "05-folders"), std::pair("Interpreti", "06-artists"),
-                                         std::pair("Fronta", "07-queue"), std::pair("Nastavení", "08-settings")}) {
+        for (const auto &[name, file] : {std::pair("Folders", "05-folders"), std::pair("Artists", "06-artists"),
+                                         std::pair("Queue", "07-queue"), std::pair("Settings", "08-settings")}) {
             QVERIFY(click(QString::fromUtf8(name)));
             QTest::qWait(300);
             picture(file);
         }
-        QQuickItem *scroll = scrolled(find("Klávesové zkratky"));
+        QQuickItem *scroll = scrolled(find("Keyboard shortcuts"));
         QVERIFY(scroll);
         scroll->setProperty("contentY", scroll->property("contentHeight").toDouble() - scroll->height());
         QTest::qWait(300);
@@ -985,7 +986,7 @@ private slots:
         QCOMPARE(m_services->downloads.pending(), 0);
         QTest::keyClick(m_window, Qt::Key_Z, Qt::ControlModifier);
         QCOMPARE(typed(), QString("Changed title"));
-        QVERIFY(click("Uložit"));
+        QVERIFY(click("Save"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->library.track(before.id)->title, QString("Changed title"), 5000);
         QCOMPARE(m_services->library.track(before.id)->mtime, before.mtime);
         QTest::qWait(400);
@@ -1014,7 +1015,7 @@ private slots:
 
     void menuAndLink()
     {
-        QVERIFY(click("Další možnosti"));
+        QVERIFY(click("More options"));
         QTest::qWait(300);
         picture("10-menu");
         m_services->settings.setColours(1);
@@ -1059,8 +1060,8 @@ private slots:
         QCOMPARE(m_services->queue.count(), songs + 1);
         QCOMPARE(m_services->queue.nextTrack(), next);
         QTRY_VERIFY(m_services->player.position() > 0.2);
-        QVERIFY(!find("Oblíbená"));
-        QVERIFY(click("Další možnosti"));
+        QVERIFY(!find("Favourite"));
+        QVERIFY(click("More options"));
         QTest::qWait(300);
         picture("46-guest-menu");
         QTest::keyClick(m_window, Qt::Key_Escape);
@@ -1069,7 +1070,7 @@ private slots:
         // A song of the library stays a song of the library.
         drop({QUrl::fromLocalFile(m_services->library.absolutePath(known))});
         QTRY_COMPARE(m_services->player.trackId(), known.id);
-        QTRY_VERIFY(find("Oblíbená") || find("Odebrat z oblíbených"));
+        QTRY_VERIFY(find("Favourite") || find("Remove from favourites"));
 
         QSignalSpy toast(&m_services->app, &App::toast);
         drop({QUrl::fromLocalFile(folder.path() + "/nic.txt")});
@@ -1086,9 +1087,9 @@ private slots:
         play();
         m_services->player.seek(m_services->player.duration() * 0.4);
         QTRY_VERIFY_WITH_TIMEOUT(m_services->visualizer.bass() > 0.05, 5000);
-        QVERIFY(click("Nastavení"));
+        QVERIFY(click("Settings"));
         QTest::qWait(1000); // the backdrop of the last song is gone by then
-        const auto toggle = [this] { return find("Statické pozadí", {"name"}, m_window->contentItem()); };
+        const auto toggle = [this] { return find("Still background", {"name"}, m_window->contentItem()); };
         QVERIFY(toggle());
         QQuickItem *page = scrolled(toggle());
         QVERIFY(page);
@@ -1154,11 +1155,11 @@ private slots:
             if (!whole) {
                 picture("15-stage-back");
             }
-            const QQuickItem *arrow = find("Zpět (Esc)");
+            const QQuickItem *arrow = find("Back (Esc)");
             QVERIFY(arrow);
             QVERIFY(centre(arrow).x() < 60 && centre(arrow).y() < 60);
-            QVERIFY(click("Zpět (Esc)"));
-            QTRY_VERIFY(!find("Zpět (Esc)"));
+            QVERIFY(click("Back (Esc)"));
+            QTRY_VERIFY(!find("Back (Esc)"));
             QTRY_VERIFY(m_window->visibility() != QWindow::FullScreen);
         }
         QTest::qWait(400);
@@ -1211,9 +1212,9 @@ private slots:
             qInfo("%s: at most %.0f ms apart", when, worst * 1000);
             QVERIFY(worst < 0.1);
         };
-        QVERIFY(!find("Zpět (Esc)")); // in place of the cover
+        QVERIFY(!find("Back (Esc)")); // in place of the cover
         QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(video));
-        QTRY_VERIFY(find("Zpět (Esc)"));
+        QTRY_VERIFY(find("Back (Esc)"));
         watch("at the start");
         picture("15-video");
         m_services->player.seek(80.0);
@@ -1235,7 +1236,7 @@ private slots:
     {
         m_services->settings.setStillBackdrop(true);
         m_window->resize(1180, 520);
-        for (const auto &[name, inside, file] : {std::tuple("Mixy", "Nový mix podle pravidel", "70-edge-mixes"), std::tuple("Nastavení", "Klávesové zkratky", "71-edge-settings")}) {
+        for (const auto &[name, inside, file] : {std::tuple("Mixes", "New mix by rules", "70-edge-mixes"), std::tuple("Settings", "Keyboard shortcuts", "71-edge-settings")}) {
             QVERIFY(click(QString::fromUtf8(name)));
             QTest::qWait(1200); // until the backdrop of the last song is gone
             QQuickItem *page = scrolled(find(QString::fromUtf8(inside)));
@@ -1248,31 +1249,31 @@ private slots:
         }
         m_window->resize(1180, 740);
         m_services->settings.setStillBackdrop(false);
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
     }
 
     void mixes()
     {
         play();
-        QVERIFY(click("Mixy"));
+        QVERIFY(click("Mixes"));
         QTest::qWait(600);
         picture("20-mixes");
         turnWheel(-2400); // down to the button
         QTest::qWait(700);
-        QVERIFY(click("Nový mix podle pravidel"));
+        QVERIFY(click("New mix by rules"));
         QTest::qWait(400);
-        scrollForm("Název mixu");
+        scrollForm("Name of the mix");
         picture("63-mix-editor");
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(400);
         turnWheel(2400);
         QTest::qWait(700);
-        QVERIFY(click("Čistá náhoda"));
+        QVERIFY(click("Completely random"));
         QTest::qWait(300);
         picture("21-mix");
-        QVERIFY(click("Přehrát"));
+        QVERIFY(click("Play"));
         QTRY_COMPARE(m_services->queue.size(), m_services->library.count());
-        QVERIFY(click("Zpět"));
+        QVERIFY(click("Back"));
         const QString key = m_services->mixes.save({}, "Večer", {{"order", 0}, {"energyTo", 0.36}});
         QTest::qWait(300);
         QCOMPARE(m_services->mixes.nameOf(key), QString("Večer"));
@@ -1280,7 +1281,7 @@ private slots:
         QCOMPARE(m_services->mixes.nameOf(key), QString());
         m_services->mixes.playSimilar(static_cast<double>(m_services->player.trackId()));
         QVERIFY(m_services->queue.size() > 1 && m_services->player.isPlaying());
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
     }
 
     void statistics()
@@ -1299,10 +1300,10 @@ private slots:
                                         m_services->library.track(songs[song])->duration, true);
         }
         play();
-        QVERIFY(click("Statistiky"));
+        QVERIFY(click("Statistics"));
         QTest::qWait(300);
         picture("22-month");
-        QVERIFY(click("Rok"));
+        QVERIFY(click("Year"));
         QTest::qWait(300);
         picture("23-year");
         QTest::mouseMove(m_window, QPoint(300, 560));
@@ -1313,13 +1314,13 @@ private slots:
     void recap()
     {
         play();
-        QVERIFY(click("Přehrát"));
+        QVERIFY(click("Play"));
         for (int card = 0; card < 8; ++card) {
             QTest::qWait(1500);
             picture(QStringLiteral("3%1-recap").arg(card));
             QTest::keyClick(m_window, Qt::Key_Right);
         }
-        QVERIFY(click("Uložit obrázek"));
+        QVERIFY(click("Save a picture"));
         const QString poster = qEnvironmentVariable("PULS_HOME") + "/pictures/Puls " + QString::number(QDate::currentDate().year()) + ".png";
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(poster), 5000);
         QCOMPARE(QImage(poster).size(), QSize(1080, 1350));
@@ -1329,7 +1330,7 @@ private slots:
         }
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(500);
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
     }
 
     void downloads()
@@ -1387,7 +1388,7 @@ private slots:
         QCOMPARE(m_services->downloads.count(), 0);
         QTest::qWait(200);
         picture("41-downloads-empty");
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
         qunsetenv("PULS_YTDLP");
         qunsetenv("PULS_PREVIEWS");
     }
@@ -1404,29 +1405,29 @@ private slots:
         }
         qputenv("PULS_PHONE", phone.path().toUtf8());
         m_services->settings.setPhoneFolder("Music/Hudba");
-        QVERIFY(click("Telefon"));
+        QVERIFY(click("Phone"));
         QTRY_VERIFY(m_services->phoneSync.isReachable());
-        QVERIFY(click("Porovnat"));
+        QVERIFY(click("Compare"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
         QCOMPARE(m_services->phoneSync.groups().size(), 2);
-        QVERIFY(click("Jen v počítači"));
+        QVERIFY(click("Only in the computer"));
         picture("50-phone");
-        QVERIFY(click("Synchronizovat"));
+        QVERIFY(click("Synchronise"));
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 60000);
         QVERIFY2(!m_services->phoneSync.hasFailed(), qPrintable(m_services->phoneSync.message()));
         QCOMPARE(m_services->phoneSync.files(), 0);
         QTRY_VERIFY(m_services->library.findByPath("Z telefonu/Nová písnička.m4a"));
 
         QVERIFY(QFile::remove(m_services->library.root() + "/Z telefonu/Nová písnička.m4a"));
-        QVERIFY(click("Porovnat znovu"));
+        QVERIFY(click("Compare again"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
-        QVERIFY(click("Smazat i z telefonu"));
+        QVERIFY(click("Delete from the phone too"));
         picture("51-phone-gone");
-        QVERIFY(click("Synchronizovat"));
+        QVERIFY(click("Synchronise"));
         QTest::qWait(300);
         picture("52-phone-question");
         QVERIFY(QFile::exists(phone.filePath("Music/Hudba/Z telefonu/Nová písnička.m4a")));
-        QVERIFY(click("Smazat a synchronizovat"));
+        QVERIFY(click("Delete and synchronise"));
         QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(phone.filePath("Music/Hudba/Z telefonu/Nová písnička.m4a")), 10000);
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
         picture("53-phone-done");
@@ -1449,30 +1450,30 @@ private slots:
         };
         QVERIFY(change(edited[0]) && change(edited[1]));
         QVERIFY(change("Dvakrát.mp3") && change("dvakrát.mp3"));
-        QVERIFY(click("Porovnat znovu"));
+        QVERIFY(click("Compare again"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
         QCOMPARE(m_services->phoneSync.undecided(), 2);
         QCOMPARE(m_services->phoneSync.files(), 1);
         QCOMPARE(m_services->phoneSync.groups().size(), 3);
         m_window->resize(420, 900);
         QTest::qWait(500);
-        QVERIFY(click("Rozdílné verze"));
+        QVERIFY(click("Different versions"));
         picture("54-phone-versions-narrow");
         m_window->resize(1180, 740);
         QTest::qWait(500);
-        QVERIFY(click("Nechat každou, jak je"));
+        QVERIFY(click("Leave both as they are"));
         QTest::qWait(300);
         picture("55-phone-versions");
-        QVERIFY(click("Použít tu z počítače"));
+        QVERIFY(click("Use the one from the computer"));
         QTest::qWait(300);
-        QVERIFY(click("Synchronizovat"));
+        QVERIFY(click("Synchronise"));
         QTest::qWait(300);
         picture("56-phone-replace");
         QVERIFY(m_services->phoneSync.state() == PhoneSync::Ready);
-        QVERIFY(click("Přepsat a synchronizovat"));
+        QVERIFY(click("Replace and synchronise"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.undecided(), 0, 20000);
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
-        QCOMPARE(m_services->phoneSync.message(), QString("Hotovo, až na vynechané soubory."));
+        QCOMPARE(m_services->phoneSync.message(), QString("Done, except for the files left out."));
         for (const QString &path : std::as_const(edited)) {
             QCOMPARE(QFileInfo(phone.filePath("Music/Hudba/") + path).size(), QFileInfo(m_services->library.root() + '/' + path).size());
         }
@@ -1489,34 +1490,34 @@ private slots:
             QVERIFY(put(here + "Klidné/Večer/" + name, name.toUtf8()) && put(there + "Různé/" + name, name.toUtf8()));
         }
         QVERIFY(put(there + "Různé/Stará jedna.mp3", "1") && put(there + "Různé/Stará druhá.mp3", "22") && put(there + "Různé/Nechat.mp3", "333"));
-        QVERIFY(click("Porovnat znovu"));
+        QVERIFY(click("Compare again"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.state(), PhoneSync::Ready, 10000);
         QCOMPARE(m_services->phoneSync.undecided(), 2);
         QCOMPARE(m_services->phoneSync.files(), 3);
-        QVERIFY(click("Podle počítače"));
-        QVERIFY(click("Smazat z telefonu"));
-        QVERIFY(click("Jen v telefonu"));
+        QVERIFY(click("As in the computer"));
+        QVERIFY(click("Delete from the phone"));
+        QVERIFY(click("Only in the phone"));
         QTest::qWait(300);
         QVERIFY(click("Různé/Nechat.mp3"));
-        QVERIFY(click("Každý je má jinde"));
+        QVERIFY(click("In different places"));
         picture("57-phone-arrangement");
         m_window->resize(420, 900);
         QTest::qWait(500);
         picture("58-phone-arrangement-narrow");
         m_window->resize(1180, 740);
         QTest::qWait(500);
-        QVERIFY(click("Synchronizovat"));
+        QVERIFY(click("Synchronise"));
         QTest::qWait(300);
         picture("59-phone-delete");
         QVERIFY(QFile::exists(there + "Různé/Stará jedna.mp3"));
-        QVERIFY(click("Smazat a synchronizovat"));
+        QVERIFY(click("Delete and synchronise"));
         QTRY_COMPARE_WITH_TIMEOUT(m_services->phoneSync.undecided(), 0, 20000);
         QTRY_VERIFY_WITH_TIMEOUT(!m_services->phoneSync.isBusy(), 10000);
-        QCOMPARE(m_services->phoneSync.message(), QString("Hotovo, až na vynechané soubory."));
+        QCOMPARE(m_services->phoneSync.message(), QString("Done, except for the files left out."));
         QVERIFY(QFile::exists(there + "Klidné/Večer/První.mp3") && !QFile::exists(there + "Různé/První.mp3"));
         QVERIFY(QFile::exists(there + "Různé/Nechat.mp3") && !QFile::exists(there + "Různé/Stará jedna.mp3"));
         QVERIFY(QFile::exists(here + "Různé/Nechat.mp3") && !QFile::exists(here + "Různé/Stará jedna.mp3"));
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Songs"));
         qunsetenv("PULS_PHONE");
     }
 
@@ -1588,14 +1589,14 @@ private slots:
         const auto wheel = [this] {
             turnWheel(-120, {500, 600});
         };
-        QVERIFY(click("Skladby"));
-        measure("skladby, stojí", 3000, [] { });
-        measure("skladby, rolování", 4000, wheel);
+        QVERIFY(click("Songs"));
+        measure("songs, still", 3000, [] { });
+        measure("songs, scrolling", 4000, wheel);
         QQuickItem *view = list();
         view->setProperty("contentY", 0);
         QTest::qWait(300);
         int most = 0;
-        measure("skladby, volné kolečko", 2500, [&] {
+        measure("songs, free wheel", 2500, [&] {
             const double from = view->property("contentY").toDouble();
             for (int i = 0; i < 12; ++i) {
                 turnWheel(-60);
@@ -1604,16 +1605,16 @@ private slots:
             most = std::max(most, static_cast<int>(view->property("contentY").toDouble() - from));
         });
         qInfo("at most %d in one step, now at %.0f of %.0f", most, view->property("contentY").toDouble(), view->property("contentHeight").toDouble());
-        QVERIFY(click("Statistiky"));
-        measure("statistiky, rolování", 2000, wheel);
-        QVERIFY(click("Skladby"));
+        QVERIFY(click("Statistics"));
+        measure("statistics, scrolling", 2000, wheel);
+        QVERIFY(click("Songs"));
         QTest::keyClick(m_window, Qt::Key_F);
         m_services->settings.setStageStyle(0);
         QTest::qWait(700);
         measure("vizualizace kolem obalu", 3000, [] { });
         m_services->settings.setStageStyle(1);
         QTest::qWait(700);
-        measure("černá díra", 3000, [] { });
+        measure("black hole", 3000, [] { });
         m_services->settings.setStageStyle(0);
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(400);
@@ -1630,8 +1631,8 @@ private slots:
         QTest::qWait(500);
         picture("11-narrow");
         // The tabs and the buttons of the window must not lie over each other.
-        QQuickItem *last = find("Nastavení");
-        QQuickItem *close = find("Zavřít");
+        QQuickItem *last = find("Settings");
+        QQuickItem *close = find("Close");
         QVERIFY(last && close);
         const auto left = [](QQuickItem *item) { return item->mapToScene({0, 0}).x(); };
         QVERIFY2(left(last) + last->width() <= left(close), qPrintable(QString("%1 + %2, %3").arg(left(last)).arg(last->width()).arg(left(close))));
@@ -1641,7 +1642,7 @@ private slots:
 
     void lightLook()
     {
-        QVERIFY(click("Nastavení"));
+        QVERIFY(click("Settings"));
         m_services->settings.setColours(1);
         QTest::qWait(100);
         const auto colourOf = [this](const QString &text) {
@@ -1651,8 +1652,8 @@ private slots:
             }
             return label ? label->property("color").value<QColor>() : QColor();
         };
-        QVERIFY(colourOf("Světlé").lightnessF() > 0.9); // on the accent colour
-        QVERIFY(colourOf("Tmavé").lightnessF() < 0.3);
+        QVERIFY(colourOf("Light").lightnessF() > 0.9); // on the accent colour
+        QVERIFY(colourOf("Dark").lightnessF() < 0.3);
         picture("12-light");
         m_services->settings.setColours(2);
     }
@@ -1665,6 +1666,7 @@ int main(int argc, char **argv)
     prepareApplication();
     QGuiApplication application(argc, argv);
     setlocale(LC_NUMERIC, "C");
+    chooseLanguage(QStringLiteral("en"));
     UiTest test;
     return QTest::qExec(&test, argc, argv);
 }

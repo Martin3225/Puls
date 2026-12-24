@@ -1,6 +1,8 @@
 # Puls: podrobný návod
 
-Co přesně Puls dělá, klávesy a pokyny pro vývoj. Stručné představení s obrázky je v [README](../README.md).
+Co přesně Puls dělá, klávesy a pokyny pro vývoj. Stručné představení s obrázky je v [README](../README.md). [In English](manual.md)
+
+Puls mluví česky i anglicky podle jazyka systému. Napevno ho nastavíš v Nastavení v části Vzhled.
 
 ## Instalace
 
@@ -74,6 +76,7 @@ C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Vide
 | `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
 | `src/app` | propojení s oknem a s ostatními programy |
 | `qml`, `shaders` | vzhled |
+| `i18n` | překlady; texty v kódu jsou anglicky, po jejich změně `cmake --build build -t update_translations` |
 | `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce, s knihovnou `libei` i skutečnou myší |
 
 ```bash

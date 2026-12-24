@@ -8,7 +8,7 @@ PillButton {
     required property var options // [{text, value}]
     property var value
     property bool several: false // `value` is then a list and choosing adds or removes
-    property string none: qsTr("Libovolně")
+    property string none: qsTr("Any")
 
     signal chosen(var value)
 
@@ -19,7 +19,7 @@ PillButton {
     text: {
         if (several) {
             const count = (value ?? []).length;
-            return count === 0 ? none : count === 1 ? (options.find(option => option.value === value[0])?.text ?? value[0]) : qsTr("%1 vybrané").arg(count);
+            return count === 0 ? none : count === 1 ? (options.find(option => option.value === value[0])?.text ?? value[0]) : qsTr("%1 selected").arg(count);
         }
         return options.find(option => option.value === value)?.text ?? none;
     }

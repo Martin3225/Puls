@@ -11,7 +11,7 @@ ScrollPage {
     readonly property bool copying: PhoneSync.state === PhoneSync.Working
 
     function files(count: int): string {
-        return App.plural(count, qsTr("soubor"), qsTr("soubory"), qsTr("souborů"));
+        return qsTr("%Ln file(s)", "", count);
     }
     // For one song, or for a whole kind with all its songs.
     function decide(kind: int, key: string, choice: int) {
@@ -28,18 +28,18 @@ ScrollPage {
     function start() {
         const lines = [];
         if (outcome.deletedInPhone > 0)
-            lines.push(qsTr("Z telefonu zmizí %1. Vrátit to nepůjde.").arg(files(outcome.deletedInPhone)));
+            lines.push(qsTr("%1 will be deleted from the phone. This cannot be undone.").arg(files(outcome.deletedInPhone)));
         if (outcome.deletedHere > 0)
-            lines.push(qsTr("Z počítače do koše: %1.").arg(files(outcome.deletedHere)));
+            lines.push(qsTr("%1 will go from the computer to the trash.").arg(files(outcome.deletedHere)));
         if (outcome.replacedInPhone > 0)
-            lines.push(qsTr("V telefonu se přepíše verzí z počítače: %1. Vrátit to nepůjde.").arg(files(outcome.replacedInPhone)));
+            lines.push(qsTr("%1 in the phone will be replaced by the version from the computer. This cannot be undone.").arg(files(outcome.replacedInPhone)));
         if (lines.length === 0) {
             go();
             return;
         }
         const deletes = outcome.deletedInPhone + outcome.deletedHere > 0;
-        question.title = deletes ? qsTr("Opravdu smazat?") : qsTr("Opravdu přepsat?");
-        question.action = deletes ? qsTr("Smazat a synchronizovat") : qsTr("Přepsat a synchronizovat");
+        question.title = deletes ? qsTr("Really delete?") : qsTr("Really replace?");
+        question.action = deletes ? qsTr("Delete and synchronise") : qsTr("Replace and synchronise");
         question.text = lines.join("\n");
         question.open();
     }
@@ -90,7 +90,7 @@ ScrollPage {
 
                     Label {
                         Layout.fillWidth: true
-                        text: PhoneSync.phoneName || qsTr("Žádný telefon")
+                        text: PhoneSync.phoneName || qsTr("No phone")
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
                     }
@@ -102,37 +102,37 @@ ScrollPage {
                         text: {
                             switch (PhoneSync.state) {
                             case PhoneSync.Connecting:
-                                return qsTr("Připojuju se k souborům v telefonu…");
+                                return qsTr("Connecting to the files in the phone…");
                             case PhoneSync.Comparing:
-                                return qsTr("Porovnávám telefon s počítačem…");
+                                return qsTr("Comparing the phone with the computer…");
                             case PhoneSync.Working:
-                                return PhoneSync.stopping ? qsTr("Zastavuju…") : PhoneSync.current || qsTr("Připravuju…");
+                                return PhoneSync.stopping ? qsTr("Stopping…") : PhoneSync.current || qsTr("Preparing…");
                             case PhoneSync.Checking:
-                                return qsTr("Kontroluju výsledek…");
+                                return qsTr("Checking the result…");
                             case PhoneSync.Ready:
-                                return PhoneSync.files + PhoneSync.undecided === 0 ? qsTr("Na obou stranách je stejných %1").arg(root.files(PhoneSync.alike))
-                                                                                   : qsTr("Liší se %1, %2").arg(root.files(PhoneSync.files + PhoneSync.undecided)).arg(App.size(PhoneSync.bytes));
+                                return PhoneSync.files + PhoneSync.undecided === 0 ? qsTr("The same on both sides: %1").arg(root.files(PhoneSync.alike))
+                                                                                   : qsTr("Different: %1, %2").arg(root.files(PhoneSync.files + PhoneSync.undecided)).arg(App.size(PhoneSync.bytes));
                             }
                             if (!PhoneSync.phoneId)
-                                return PhoneSync.phones.length > 0 ? qsTr("Vyber níž, který telefon se má synchronizovat") : qsTr("Spáruj telefon v aplikaci KDE Connect");
-                            return PhoneSync.reachable ? qsTr("Připojený") : qsTr("Není v dosahu. Zapni v něm KDE Connect na stejné síti.");
+                                return PhoneSync.phones.length > 0 ? qsTr("Choose below which phone to synchronise") : qsTr("Pair a phone in KDE Connect");
+                            return PhoneSync.reachable ? qsTr("Connected") : qsTr("Out of reach. Turn on KDE Connect in it on the same network.");
                         }
                     }
                 }
                 PillButton {
-                    text: qsTr("Hledat")
+                    text: qsTr("Search")
                     icon: "refresh"
                     visible: !PhoneSync.busy && !PhoneSync.reachable
                     onClicked: PhoneSync.search()
                 }
                 PillButton {
-                    text: PhoneSync.state === PhoneSync.Ready ? qsTr("Porovnat znovu") : qsTr("Porovnat")
+                    text: PhoneSync.state === PhoneSync.Ready ? qsTr("Compare again") : qsTr("Compare")
                     strong: PhoneSync.state === PhoneSync.Idle
                     visible: !PhoneSync.busy && PhoneSync.reachable
                     onClicked: PhoneSync.compare()
                 }
                 PillButton {
-                    text: qsTr("Zastavit")
+                    text: qsTr("Stop")
                     visible: PhoneSync.busy && PhoneSync.state !== PhoneSync.Checking && !PhoneSync.stopping
                     onClicked: PhoneSync.stop()
                 }
@@ -160,7 +160,7 @@ ScrollPage {
             Label {
                 Layout.fillWidth: true
                 visible: root.copying
-                text: qsTr("%1 %").arg(Math.floor(PhoneSync.progress * 100)) + (PhoneSync.speed > 0 ? " · " + qsTr("%1 za sekundu").arg(App.size(PhoneSync.speed)) : "")
+                text: qsTr("%1%").arg(Math.floor(PhoneSync.progress * 100)) + (PhoneSync.speed > 0 ? " · " + qsTr("%1 per second").arg(App.size(PhoneSync.speed)) : "")
                 color: Theme.dim
                 font.pixelSize: 13
             }
@@ -181,7 +181,7 @@ ScrollPage {
                     wrapMode: Text.Wrap
                 }
                 PillButton {
-                    text: qsTr("Vytvořit složku")
+                    text: qsTr("Create the folder")
                     visible: PhoneSync.folderMissing && PhoneSync.reachable
                     onClicked: PhoneSync.createFolder()
                 }
@@ -193,14 +193,14 @@ ScrollPage {
                 visible: root.outcome?.files > 0
 
                 PillButton {
-                    text: qsTr("Synchronizovat")
+                    text: qsTr("Synchronise")
                     icon: "sync"
                     strong: true
                     onClicked: root.start()
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Nic se nesmaže, dokud si to nevybereš a nepotvrdíš")
+                    text: qsTr("Nothing is deleted until you choose and confirm it")
                     color: Theme.dim
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -220,11 +220,11 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Nastavení synchronizace")
+        title: qsTr("Synchronisation settings")
 
         SettingRow {
-            title: qsTr("Složka v telefonu")
-            note: qsTr("Cesta uvnitř úložiště telefonu")
+            title: qsTr("Folder in the phone")
+            note: qsTr("The path inside the storage of the phone")
 
             TextBox {
                 width: 220
@@ -235,7 +235,7 @@ ScrollPage {
             }
         }
         SettingRow {
-            title: qsTr("Úložiště v telefonu")
+            title: qsTr("Storage in the phone")
             visible: PhoneSync.storages.length > 1
 
             Picker {
@@ -249,12 +249,12 @@ ScrollPage {
             }
         }
         SettingRow {
-            title: qsTr("Telefon")
+            title: qsTr("Phone")
             visible: PhoneSync.phones.length > 1 || (PhoneSync.phones.length > 0 && !PhoneSync.phoneId)
 
             Picker {
                 enabled: !PhoneSync.busy
-                none: qsTr("Vybrat")
+                none: qsTr("Choose")
                 options: PhoneSync.phones.map(phone => ({
                             text: phone.name,
                             value: phone.id

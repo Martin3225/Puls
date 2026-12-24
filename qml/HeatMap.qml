@@ -11,7 +11,7 @@ Item {
     readonly property real inset: 30
     readonly property real cell: (width - inset) / 24
     readonly property real row: Math.min(24, Math.max(14, cell))
-    readonly property var names: [qsTr("po"), qsTr("út"), qsTr("st"), qsTr("čt"), qsTr("pá"), qsTr("so"), qsTr("ne")]
+    readonly property var names: [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"), qsTr("Sun")]
 
     implicitHeight: row * 7 + 24
     Accessible.role: Accessible.Chart
@@ -72,7 +72,7 @@ Item {
     }
     ChartTip {
         shown: root.hovered >= 0
-        value: shown ? (root.source.hourSeconds(root.hovered) > 0 ? App.longTime(root.source.hourSeconds(root.hovered)) : qsTr("nic")) : ""
+        value: shown ? (root.source.hourSeconds(root.hovered) > 0 ? App.longTime(root.source.hourSeconds(root.hovered)) : qsTr("nothing")) : ""
         name: shown ? root.source.hourName(root.hovered) : ""
         at: Qt.point(root.inset + (root.hovered % 24 + 0.5) * root.cell, Math.floor(root.hovered / 24) * root.row)
         space: root

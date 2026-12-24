@@ -9,8 +9,6 @@ DropMenu {
     property double trackId: 0
     property var song: ({})
     readonly property bool guest: song.guest ?? false // what belongs to the library makes no sense for it
-    readonly property list<string> moodNames: [qsTr("Klidná"), qsTr("Veselá"), qsTr("Smutná"), qsTr("Energická"), qsTr("Epická"),
-        qsTr("Temná"), qsTr("Nostalgická"), qsTr("Na soustředění"), qsTr("Na cvičení")]
 
     signal editRequested(double track)
     signal similarRequested(double track)
@@ -30,29 +28,29 @@ DropMenu {
         if (song.trackId)
             popup(item, x, y);
     }
-    function toggleMood(name: string) {
+    function toggleMood(mood: string) {
         const moods = Array.from(song.moods ?? []);
-        const at = moods.indexOf(name);
+        const at = moods.indexOf(mood);
         if (at >= 0)
             moods.splice(at, 1);
         else
-            moods.push(name);
+            moods.push(mood);
         Library.setMoods(trackId, moods);
         song = App.details(trackId);
     }
 
     MenuEntry {
-        text: qsTr("Zahrát jako další")
+        text: qsTr("Play next")
         iconName: "play-next"
         onTriggered: App.playNext(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Přidat na konec fronty")
+        text: qsTr("Add to the end of the queue")
         iconName: "queue"
         onTriggered: App.enqueue(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Pustit podobné")
+        text: qsTr("Play similar songs")
         iconName: "mix"
         onTriggered: root.similarRequested(root.trackId)
     }
@@ -61,7 +59,7 @@ DropMenu {
     }
     MenuEntry {
         visible: !root.guest
-        text: root.song.favorite ? qsTr("Odebrat z oblíbených") : qsTr("Přidat k oblíbeným")
+        text: root.song.favorite ? qsTr("Remove from favourites") : qsTr("Add to favourites")
         iconName: root.song.favorite ? "heart-filled" : "heart"
         onTriggered: Library.setFavorite(root.trackId, !root.song.favorite)
     }
@@ -84,61 +82,61 @@ DropMenu {
         }
     }
     DropMenu {
-        title: qsTr("Nálada")
+        title: qsTr("Mood")
         enabled: !root.guest
 
         Repeater {
-            model: root.moodNames
+            model: App.moods()
 
             MenuEntry {
-                required property string modelData
+                required property var modelData
 
-                text: modelData
-                iconName: (root.song.moods ?? []).includes(modelData) ? "check" : ""
-                onTriggered: root.toggleMood(modelData)
+                text: modelData.text
+                iconName: (root.song.moods ?? []).includes(modelData.value) ? "check" : ""
+                onTriggered: root.toggleMood(modelData.value)
             }
         }
     }
     DropMenu.Line {}
     MenuEntry {
-        text: qsTr("Přehrát video")
+        text: qsTr("Play the video")
         iconName: "video"
         enabled: !!root.song.youtubeId
         onTriggered: root.videoRequested(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Zkopírovat odkaz")
+        text: qsTr("Copy the link")
         iconName: "link"
         hint: "Ctrl+Shift+C"
         enabled: !!root.song.link
         onTriggered: App.copyLink(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Otevřít v prohlížeči")
+        text: qsTr("Open in the browser")
         iconName: "open"
         enabled: !!root.song.link
         onTriggered: App.openLink(root.trackId)
     }
     DropMenu.Line {}
     MenuEntry {
-        text: qsTr("Upravit metadata")
+        text: qsTr("Edit metadata")
         iconName: "edit"
         hint: "Ctrl+E"
         onTriggered: root.editRequested(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Ukázat soubor ve složce")
+        text: qsTr("Show the file in its folder")
         iconName: "folder"
         onTriggered: App.showInFolder(root.trackId)
     }
     MenuEntry {
-        text: qsTr("Všechno od: %1").arg(root.song.shownArtist ?? "")
+        text: qsTr("Everything by %1").arg(root.song.shownArtist ?? "")
         iconName: "artist"
         visible: !!root.song.shownArtist && !root.guest
         onTriggered: root.artistRequested(root.song.shownArtist)
     }
     MenuEntry {
-        text: qsTr("Celá složka: %1").arg((root.song.folder ?? "").split("/").pop())
+        text: qsTr("Whole folder: %1").arg((root.song.folder ?? "").split("/").pop())
         iconName: "grid"
         visible: !!root.song.folder && !root.guest
         onTriggered: root.folderRequested(root.song.folder)

@@ -457,7 +457,7 @@ private slots:
         QVERIFY(QFile::rename(fixture.root + "/a.mp3", fixture.folder.filePath("a.mp3")));
         fixture.scan();
         QVERIFY(!fixture.library->isAvailable());
-        QVERIFY(fixture.library->trouble().contains("prázdná"));
+        QVERIFY(fixture.library->trouble().contains("is empty"));
         QSignalSpy finished(fixture.library.get(), &Library::scanFinished);
         fixture.library->choose(fixture.root);
         QVERIFY(finished.wait(10000));
@@ -481,7 +481,7 @@ private slots:
         fixture.library->choose(fixture.folder.filePath("nowhere"));
         QVERIFY(finished.wait(10000));
         QVERIFY(!fixture.library->isAvailable());
-        QVERIFY(fixture.library->trouble().contains("není dostupná"));
+        QVERIFY(fixture.library->trouble().contains("is not available"));
     }
 
     // While the tags are being written, another program replaces the song with one that is just as long
@@ -509,7 +509,7 @@ private slots:
         const QString error = writeTags(file, changes);
         program.join();
         ::close(watch);
-        QVERIFY2(error.startsWith("Soubor mezitím změnil jiný program"), qPrintable(error));
+        QVERIFY2(error.startsWith("Another program has changed the file"), qPrintable(error));
         QCOMPARE(run("ffprobe", {"-v", "error", "-show_entries", "format_tags=title", "-of", "csv=p=0", file}).trimmed(), QByteArray("Version two"));
         QCOMPARE(QDir(fixture.root).entryList(QDir::Files | QDir::Hidden), QStringList({"x.mp3"}));
     }
@@ -526,7 +526,7 @@ private slots:
         for (int i = 0; i < 5000; ++i) {
             fixture.library->addPlay(one, 1000 + i, 3000, true);
         }
-        QCOMPARE(troubles, QStringList{"na disku není místo"}); // once is enough
+        QCOMPARE(troubles, QStringList{"the disk is full"}); // once is enough
         makeSong(fixture.root + "/two.mp3", {"-metadata", "title=" + QString(9000, 'x')});
         fixture.scan();
         QVERIFY(fixture.library->track(one));

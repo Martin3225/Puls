@@ -1,5 +1,7 @@
 #include "database.h"
 
+#include <QCoreApplication>
+
 #include <sqlite3.h>
 
 namespace Puls
@@ -9,22 +11,27 @@ namespace
 
 constexpr qint64 kReportEveryMs = 10 * 60'000;
 
+struct Text
+{
+    Q_DECLARE_TR_FUNCTIONS(Database)
+};
+
 [[noreturn]] void fail(sqlite3 *database)
 {
     switch (sqlite3_errcode(database)) {
     case SQLITE_FULL:
-        throw DatabaseError("na disku není místo");
+        throw DatabaseError(Text::tr("the disk is full").toStdString());
     case SQLITE_READONLY:
-        throw DatabaseError("soubor je jen pro čtení");
+        throw DatabaseError(Text::tr("the file is read-only").toStdString());
     case SQLITE_BUSY:
-        throw DatabaseError("používá ji jiný program");
+        throw DatabaseError(Text::tr("another program is using it").toStdString());
     case SQLITE_IOERR:
-        throw DatabaseError("disk hlásí chybu");
+        throw DatabaseError(Text::tr("the disk reports an error").toStdString());
     case SQLITE_CANTOPEN:
-        throw DatabaseError("soubor nejde otevřít");
+        throw DatabaseError(Text::tr("the file cannot be opened").toStdString());
     case SQLITE_CORRUPT:
     case SQLITE_NOTADB:
-        throw DatabaseError("soubor je poškozený");
+        throw DatabaseError(Text::tr("the file is damaged").toStdString());
     default:
         throw DatabaseError(sqlite3_errmsg(database));
     }

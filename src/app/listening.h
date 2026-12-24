@@ -74,7 +74,7 @@ public:
 
     Q_INVOKABLE void previous();
     Q_INVOKABLE void next();
-    Q_INVOKABLE QString hourName(int index) const; // of `hours`: "pátek 20–21 h"
+    Q_INVOKABLE QString hourName(int index) const; // of `hours`: "Friday, 20:00–21:00"
     Q_INVOKABLE double hourSeconds(int index) const;
     Q_INVOKABLE void playTop(int count) const;
 

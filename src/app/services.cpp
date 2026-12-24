@@ -66,7 +66,7 @@ Services::Services()
     , mixes(*this, nullptr)
     , phoneSync(database, library, settings, nullptr)
 {
-    database.onTrouble = [this](const QString &reason) { app.notify(App::tr("Databáze Pulsu nejde použít: %1. Statistiky a hodnocení se teď neukládají.").arg(reason)); };
+    database.onTrouble = [this](const QString &reason) { app.notify(App::tr("The database of Puls cannot be used: %1. Statistics and ratings are not being saved now.").arg(reason)); };
     player.setVolume(settings.volume());
     player.setCrossfade(settings.crossfade());
     player.setLevelling(settings.levelling());

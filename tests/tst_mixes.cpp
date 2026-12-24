@@ -148,7 +148,7 @@ private slots:
         add({.path = "Klid/calm", .artist = "A", .energy = 0.1, .rating = 4});
         add({.path = "Klid/Noc/night", .artist = "B", .energy = 0.2, .brightness = 0.1, .addedDaysAgo = 3});
         add({.path = "Rock/loud", .artist = "a", .energy = 0.9, .tempo = 170.0, .favorite = true, .minutes = 12});
-        add({.path = "Rock/said", .artist = "C", .energy = 0.9, .moods = "Klidná\nVeselá"});
+        add({.path = "Rock/said", .artist = "C", .energy = 0.9, .moods = "Klidná\nVeselá"}); // written before Puls spoke English
         add({.path = "unknown", .artist = "D", .analysis = 0});
         add({.path = "gone", .artist = "A", .energy = 0.1, .missing = true});
         play(1, kNow - 2 * kDay, 2);
@@ -162,9 +162,9 @@ private slots:
         QCOMPARE(names({.folders = {"Kli"}}), QStringList());
         QCOMPARE(names({.artists = {"A"}}), QStringList({"calm", "loud"}));
         QCOMPARE(names({.energyTo = 0.36}), QStringList({"calm", "night"}));
-        QCOMPARE(names({.moods = {"klidná"}, .energyTo = 0.36}), QStringList({"calm", "night", "said"})); // what was said wins
-        QCOMPARE(names({.moods = {"Energická"}, .energyFrom = 0.66}), QStringList({"loud"})); // said is called something else
-        QCOMPARE(names({.moods = {"Veselá"}}), QStringList({"said"}));
+        QCOMPARE(names({.moods = {"calm"}, .energyTo = 0.36}), QStringList({"calm", "night", "said"})); // what was said wins
+        QCOMPARE(names({.moods = {"Energetic"}, .energyFrom = 0.66}), QStringList({"loud"})); // said is called something else
+        QCOMPARE(names({.moods = {"Happy"}}), QStringList({"said"}));
         QCOMPARE(names({.brightnessTo = 0.3}), QStringList({"night"}));
         QCOMPARE(names({.tempoFrom = 150}), QStringList({"loud"}));
         QCOMPARE(names({.playsTo = 0}), QStringList({"night", "unknown"}));
@@ -271,7 +271,7 @@ private slots:
 
     void storage()
     {
-        MixRules rules{.order = MixRules::Order::LeastPlayed, .limit = 25, .folders = {"Klid", "A/B"}, .moods = {"Veselá"}, .energyFrom = 0.25,
+        MixRules rules{.order = MixRules::Order::LeastPlayed, .limit = 25, .folders = {"Klid", "A/B"}, .moods = {"Happy"}, .energyFrom = 0.25,
                        .tempoTo = 90, .playsTo = 0, .unheardDays = 30, .ratingFrom = 3, .liked = true, .minutesTo = 4};
         const QJsonObject stored = rules.toJson();
         QCOMPARE(MixRules::fromJson(stored).toJson(), stored);

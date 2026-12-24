@@ -28,10 +28,10 @@ using Files::nameKey;
 constexpr qint64 kSecond = 1'000'000'000;
 constexpr qint64 kMillisecond = 1'000'000;
 
-QString tr(const char *text)
+struct Text
 {
-    return QCoreApplication::translate("Sync", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(Sync)
+};
 
 QString errorText(int error)
 {
@@ -267,10 +267,10 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
     const auto leaveOut = [&](const Side &side, const Side &other) {
         for (auto file = side.files.cbegin(); file != side.files.cend(); ++file) {
             const QString key = nameKey(file.key());
-            const QString reason = file->size == FileState::kNoFile ? tr("není to soubor, jen odkaz")
-                : file->size == FileState::kUnreadableName ? tr("jméno obsahuje nečitelné znaky")
-                : side.doubled.contains(key) || side.folders.contains(key) ? tr("telefon tohle jméno nerozezná od jiného")
-                : other.folders.contains(key) ? tr("na druhé straně se tak jmenuje složka")
+            const QString reason = file->size == FileState::kNoFile ? Text::tr("it is not a file, only a link")
+                : file->size == FileState::kUnreadableName ? Text::tr("the name contains unreadable characters")
+                : side.doubled.contains(key) || side.folders.contains(key) ? Text::tr("the phone cannot tell this name from another one")
+                : other.folders.contains(key) ? Text::tr("a folder on the other side has this name")
                                               : QString();
             if (!reason.isEmpty()) {
                 untouchable.insert(key);
@@ -394,11 +394,11 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
             plan.toPhone.append({.path = path, .to = path, .size = computer[path].size});
             continue;
         }
-        plan.skipped.append({path, tr("v telefonu je jinde: %1").arg(others.front())});
+        plan.skipped.append({path, Text::tr("in the phone it is elsewhere: %1").arg(others.front())});
         for (const QString &other : others) {
             if (!elsewhere.contains(other)) {
                 elsewhere.insert(other);
-                plan.skipped.append({other, tr("v počítači je jinde: %1").arg(path)});
+                plan.skipped.append({other, Text::tr("in the computer it is elsewhere: %1").arg(path)});
             }
         }
     }
@@ -552,13 +552,13 @@ void rememberMoves(Database &database, const QString &place, const SyncMoves &mo
 QString moveFile(const QString &root, const QString &from, const QString &to)
 {
     if (!QDir().mkpath(root + u'/' + to.section(u'/', 0, -2))) {
-        return tr("Složku pro %1 nejde vytvořit.").arg(to);
+        return Text::tr("The folder for %1 cannot be created.").arg(to);
     }
     if (const std::optional<FileState> old = stateOf(root + u'/' + to); old && old->size == 0) {
         Files::moveToTrash(root + u'/' + to); // an unfinished download
     }
     if (const int error = Files::moveWithoutReplacing(root + u'/' + from, root + u'/' + to)) {
-        return tr("%1 nejde přesunout: %2").arg(from, errorText(error));
+        return Text::tr("%1 cannot be moved: %2").arg(from, errorText(error));
     }
     for (qsizetype slash = from.lastIndexOf(u'/'); slash > 0 && QDir().rmdir(root + u'/' + from.first(slash)); slash = from.lastIndexOf(u'/', slash - 1)) {
     }
@@ -571,35 +571,36 @@ QString putInPlace(const QString &file, const QString &root, const QString &path
     struct stat old{};
     const bool exists = ::lstat(QFile::encodeName(target).constData(), &old) == 0;
     if (known && !exists) {
-        return tr("%1 mezitím v počítači někdo přesunul nebo smazal.").arg(path);
+        return Text::tr("%1 was moved or deleted in the computer meanwhile.").arg(path);
     }
     const bool isEmpty = exists && S_ISREG(old.st_mode) && old.st_size == 0; // an unfinished download
     if (known ? stateOf(target) != known : exists && !isEmpty) {
-        return tr("%1 se mezitím v počítači změnil, zůstal tak, jak je.").arg(path);
+        return Text::tr("%1 has changed in the computer meanwhile, it stays as it is.").arg(path);
     }
     if (known && Files::haveSameContents(file, target)) {
         return {};
     }
     if (!QDir().mkpath(target.section(u'/', 0, -2))) {
-        return tr("Složku pro %1 nejde vytvořit.").arg(path);
+        return Text::tr("The folder for %1 cannot be created.").arg(path);
     }
     // The list of songs is sorted by time, so a new version must stay where the old one was.
     if (known || time != 0) {
         const timespec times[2] = {{0, UTIME_OMIT}, known ? old.st_mtim : timespecOf(time)};
         if (::utimensat(AT_FDCWD, QFile::encodeName(file).constData(), times, 0) != 0) {
-            return tr("%1 nejde uložit: %2").arg(path, errorText(errno));
+            const int error = errno;
+            return Text::tr("%1 cannot be saved: %2").arg(path, errorText(error));
         }
     }
     QString trashed;
     if (exists && !Files::moveToTrash(target, &trashed)) {
-        return tr("Stará verze %1 nejde přesunout do koše, tak zůstala na svém místě.").arg(path);
+        return Text::tr("The old version of %1 cannot be moved to the trash, so it stays in its place.").arg(path);
     }
     if (const int error = Files::moveWithoutReplacing(file, target)) {
         if (!trashed.isEmpty() && Files::moveWithoutReplacing(trashed, target) == 0) {
             const qsizetype slash = trashed.lastIndexOf(u'/');
             QFile::remove(trashed.first(slash).section(u'/', 0, -2) + QStringLiteral("/info") + trashed.sliced(slash) + QStringLiteral(".trashinfo"));
         }
-        return tr("%1 nejde uložit: %2").arg(path, errorText(error));
+        return Text::tr("%1 cannot be saved: %2").arg(path, errorText(error));
     }
     return {};
 }

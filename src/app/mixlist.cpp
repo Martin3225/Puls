@@ -53,29 +53,29 @@ void MixList::load()
         m_mixes.push_back({QString::fromLatin1(key), name, note, QString::fromLatin1(icon), group, std::move(rules)});
     };
     using Order = MixRules::Order;
-    const QString chance = tr("Náhoda");
-    add("random", chance, tr("Čistá náhoda"), tr("Všechno, bez pravidel"), "shuffle", {.order = Order::Random, .limit = 0});
-    add("clever", chance, tr("Mix pro mě"), tr("Oblíbené a dlouho neslyšené mají přednost"), "mix", {});
+    const QString chance = tr("Random");
+    add("random", chance, tr("Completely random"), tr("Everything, no rules"), "shuffle", {.order = Order::Random, .limit = 0});
+    add("clever", chance, tr("Mix for me"), tr("Favourites and long unheard songs go first"), "mix", {});
 
-    const QString mood = tr("Podle nálady");
-    add("calm", mood, tr("Klidný"), tr("Tiché a pomalé"), "wave", {.moods = {tr("Klidná")}, .energyTo = 0.36});
-    add("focus", mood, tr("Na soustředění"), tr("Neruší, ale plyne"), "clock",
-        {.moods = {tr("Na soustředění")}, .energyFrom = 0.18, .energyTo = 0.52, .brightnessTo = 0.55});
-    add("energy", mood, tr("Energický"), tr("Rychlé a hlasité"), "play", {.moods = {tr("Energická"), tr("Na cvičení")}, .energyFrom = 0.66});
-    add("happy", mood, tr("Veselý"), tr("Jasný zvuk a svižné tempo"), "star", {.moods = {tr("Veselá")}, .energyFrom = 0.45, .brightnessFrom = 0.5, .tempoFrom = 100});
-    add("dark", mood, tr("Temný"), tr("Hluboký zvuk s napětím"), "volume", {.moods = {tr("Temná")}, .energyFrom = 0.35, .brightnessTo = 0.36});
-    add("sad", mood, tr("Melancholický"), tr("Pomalé a tlumené"), "heart",
-        {.moods = {tr("Smutná"), tr("Nostalgická")}, .energyTo = 0.45, .brightnessTo = 0.45, .tempoTo = 105});
+    const QString mood = tr("By mood");
+    add("calm", mood, tr("Calm"), tr("Quiet and slow"), "wave", {.moods = {QStringLiteral("Calm")}, .energyTo = 0.36});
+    add("focus", mood, tr("Focus"), tr("Flows without disturbing"), "clock",
+        {.moods = {QStringLiteral("Focus")}, .energyFrom = 0.18, .energyTo = 0.52, .brightnessTo = 0.55});
+    add("energy", mood, tr("Energetic"), tr("Fast and loud"), "play", {.moods = {QStringLiteral("Energetic"), QStringLiteral("Workout")}, .energyFrom = 0.66});
+    add("happy", mood, tr("Happy"), tr("Bright sound and a brisk tempo"), "star", {.moods = {QStringLiteral("Happy")}, .energyFrom = 0.45, .brightnessFrom = 0.5, .tempoFrom = 100});
+    add("dark", mood, tr("Dark"), tr("Deep sound with tension"), "volume", {.moods = {QStringLiteral("Dark")}, .energyFrom = 0.35, .brightnessTo = 0.36});
+    add("sad", mood, tr("Melancholic"), tr("Slow and muted"), "heart",
+        {.moods = {QStringLiteral("Sad"), QStringLiteral("Nostalgic")}, .energyTo = 0.45, .brightnessTo = 0.45, .tempoTo = 105});
 
-    const QString habit = tr("Podle poslechu");
-    add("usual", habit, tr("Co teď obvykle hraju"), tr("Podle hodiny a dne"), "clock", {.order = Order::Usual});
-    add("most", habit, tr("Nejhranější"), tr("Od nejčastější"), "stats", {.order = Order::MostPlayed, .playsFrom = 1});
-    add("liked", habit, tr("Oblíbené"), tr("Se srdcem, nebo aspoň čtyřmi hvězdami"), "heart-filled", {.limit = 0, .liked = true});
-    add("forgotten", habit, tr("Dlouho neslyšené"), tr("Hrály, ale ne za poslední dva měsíce"), "restore",
+    const QString habit = tr("By listening");
+    add("usual", habit, tr("What I usually play now"), tr("By the hour and the day"), "clock", {.order = Order::Usual});
+    add("most", habit, tr("Most played"), tr("From the most frequent"), "stats", {.order = Order::MostPlayed, .playsFrom = 1});
+    add("liked", habit, tr("Favourites"), tr("With a heart or at least four stars"), "heart-filled", {.limit = 0, .liked = true});
+    add("forgotten", habit, tr("Long unheard"), tr("Played, but not in the last two months"), "restore",
         {.order = Order::LongestUnheard, .playsFrom = 1, .unheardDays = 60});
-    add("unheard", habit, tr("Ještě nehrané"), tr("Čekají na první poslech"), "info", {.order = Order::Random, .playsTo = 0});
-    add("new", habit, tr("Nově přidané"), tr("Za poslední dva měsíce"), "download", {.order = Order::Newest, .limit = 0, .addedWithinDays = 60});
-    add("year", habit, tr("Před rokem touhle dobou"), tr("Co hrálo loni kolem dneška"), "calendar", {.limit = 0});
+    add("unheard", habit, tr("Never played"), tr("Waiting to be heard for the first time"), "info", {.order = Order::Random, .playsTo = 0});
+    add("new", habit, tr("Recently added"), tr("In the last two months"), "download", {.order = Order::Newest, .limit = 0, .addedWithinDays = 60});
+    add("year", habit, tr("A year ago"), tr("What played around this day last year"), "calendar", {.limit = 0});
 
     m_services.database.attempt([this] {
         Statement query = m_services.database.prepare("SELECT id, name, rules FROM playlists WHERE rules != '' ORDER BY name COLLATE NOCASE");
@@ -83,9 +83,9 @@ void MixList::load()
             Mix mix;
             mix.key = QStringLiteral("own/%1").arg(query.integer(0));
             mix.name = query.text(1);
-            mix.note = tr("Podle vlastních pravidel");
+            mix.note = tr("By your own rules");
             mix.icon = QStringLiteral("sort");
-            mix.group = tr("Moje mixy");
+            mix.group = tr("My mixes");
             mix.rules = MixRules::fromJson(QJsonDocument::fromJson(query.text(2).toUtf8()).object());
             mix.own = true;
             m_mixes.push_back(std::move(mix));
@@ -203,7 +203,7 @@ void MixList::play(const QString &key)
     const Mix *mix = find(key);
     const QList<qint64> songs = mix ? songsOf(*mix) : QList<qint64>();
     if (songs.isEmpty()) {
-        m_services.app.notify(tr("Tomuhle mixu teď neodpovídá žádná skladba"));
+        m_services.app.notify(tr("No song matches this mix now"));
         return;
     }
     m_services.player.playTracks(songs, 0);
@@ -237,7 +237,7 @@ void MixList::playSimilar(double track)
         m_services.player.playTracks(songs, 0);
     }
     if (const Track *found = m_services.library.track(id)) {
-        m_services.app.notify(tr("Hraje %1 a podobné").arg(found->shownTitle()));
+        m_services.app.notify(tr("Playing %1 and similar songs").arg(found->shownTitle()));
     }
 }
 
@@ -291,7 +291,7 @@ QString MixList::save(const QString &key, const QString &name, const QVariantMap
 {
     const QString text = QString::fromUtf8(
         QJsonDocument(MixRules::fromJson(QJsonObject::fromVariantMap(rules)).toJson()).toJson(QJsonDocument::Compact));
-    const QString clean = name.trimmed().isEmpty() ? tr("Můj mix") : name.trimmed();
+    const QString clean = name.trimmed().isEmpty() ? tr("My mix") : name.trimmed();
     QString saved = key;
     m_services.database.attempt([&] {
         if (const Mix *mix = find(key); mix && mix->own) {

@@ -109,16 +109,15 @@ Popup {
 
                     Layout.fillWidth: true
                     Layout.bottomMargin: 4
-                    placeholderText: qsTr("Název mixu")
+                    placeholderText: qsTr("Name of the mix")
                     onAccepted: save.clicked()
                 }
                 Rule {
-                    text: qsTr("Nálada, kterou mají přiřazenou")
+                    text: qsTr("Mood they are marked with")
 
                     Picker {
                         several: true
-                        options: root.list([qsTr("Klidná"), qsTr("Veselá"), qsTr("Smutná"), qsTr("Energická"), qsTr("Epická"), qsTr("Temná"),
-                                qsTr("Nostalgická"), qsTr("Na soustředění"), qsTr("Na cvičení")])
+                        options: App.moods()
                         value: root.rules.moods ?? []
                         onChosen: value => root.put({
                             moods: value.length ? value : undefined
@@ -126,24 +125,24 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Energie podle zvuku")
+                    text: qsTr("Energy of the sound")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Libovolná"),
+                                text: qsTr("Any"),
                                 value: "0-1"
                             },
                             {
-                                text: qsTr("Klidná"),
+                                text: qsTr("Calm"),
                                 value: "0-0.36"
                             },
                             {
-                                text: qsTr("Střední"),
+                                text: qsTr("Medium"),
                                 value: "0.3-0.66"
                             },
                             {
-                                text: qsTr("Vysoká"),
+                                text: qsTr("High"),
                                 value: "0.66-1"
                             }
                         ]
@@ -155,20 +154,20 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Barva zvuku")
+                    text: qsTr("Tone of the sound")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Libovolná"),
+                                text: qsTr("Any"),
                                 value: "0-1"
                             },
                             {
-                                text: qsTr("Temná"),
+                                text: qsTr("Dark"),
                                 value: "0-0.4"
                             },
                             {
-                                text: qsTr("Jasná"),
+                                text: qsTr("Bright"),
                                 value: "0.5-1"
                             }
                         ]
@@ -180,11 +179,11 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Ze složek")
+                    text: qsTr("From folders")
 
                     Picker {
                         several: true
-                        none: qsTr("Ze všech")
+                        none: qsTr("All of them")
                         options: root.opened ? root.list(Downloads.folders().filter(folder => folder)) : []
                         value: root.rules.folders ?? []
                         onChosen: value => root.put({
@@ -193,32 +192,32 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Kolikrát už hrály")
+                    text: qsTr("How many times they were played")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Libovolně"),
+                                text: qsTr("Any number"),
                                 value: "0/-1"
                             },
                             {
-                                text: qsTr("Ještě nikdy"),
+                                text: qsTr("Never yet"),
                                 value: "0/0"
                             },
                             {
-                                text: qsTr("Nejvýš třikrát"),
+                                text: qsTr("Three times at most"),
                                 value: "0/3"
                             },
                             {
-                                text: qsTr("Aspoň jednou"),
+                                text: qsTr("At least once"),
                                 value: "1/-1"
                             },
                             {
-                                text: qsTr("Aspoň pětkrát"),
+                                text: qsTr("At least five times"),
                                 value: "5/-1"
                             },
                             {
-                                text: qsTr("Aspoň dvacetkrát"),
+                                text: qsTr("At least twenty times"),
                                 value: "20/-1"
                             }
                         ]
@@ -230,24 +229,24 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Naposledy hrály")
+                    text: qsTr("Last played")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Kdykoliv"),
+                                text: qsTr("Any time"),
                                 value: 0
                             },
                             {
-                                text: qsTr("Před víc než týdnem"),
+                                text: qsTr("More than a week ago"),
                                 value: 7
                             },
                             {
-                                text: qsTr("Před víc než měsícem"),
+                                text: qsTr("More than a month ago"),
                                 value: 30
                             },
                             {
-                                text: qsTr("Před víc než půl rokem"),
+                                text: qsTr("More than half a year ago"),
                                 value: 180
                             }
                         ]
@@ -258,24 +257,24 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Přidané do knihovny")
+                    text: qsTr("Added to the library")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Kdykoliv"),
+                                text: qsTr("Any time"),
                                 value: 0
                             },
                             {
-                                text: qsTr("Za poslední týden"),
+                                text: qsTr("In the last week"),
                                 value: 7
                             },
                             {
-                                text: qsTr("Za poslední měsíc"),
+                                text: qsTr("In the last month"),
                                 value: 30
                             },
                             {
-                                text: qsTr("Za poslední rok"),
+                                text: qsTr("In the last year"),
                                 value: 365
                             }
                         ]
@@ -286,24 +285,24 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Hodnocení")
+                    text: qsTr("Rating")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Libovolné"),
+                                text: qsTr("Any rating"),
                                 value: 0
                             },
                             {
-                                text: qsTr("Oblíbené"),
+                                text: qsTr("Favourites"),
                                 value: 9
                             },
                             {
-                                text: qsTr("Aspoň 3 hvězdy"),
+                                text: qsTr("At least 3 stars"),
                                 value: 3
                             },
                             {
-                                text: qsTr("5 hvězd"),
+                                text: qsTr("5 stars"),
                                 value: 5
                             }
                         ]
@@ -315,20 +314,20 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Délka skladby")
+                    text: qsTr("Length of the song")
 
                     Picker {
                         options: [
                             {
-                                text: qsTr("Libovolná"),
+                                text: qsTr("Any"),
                                 value: 0
                             },
                             {
-                                text: qsTr("Do 4 minut"),
+                                text: qsTr("Up to 4 minutes"),
                                 value: 4
                             },
                             {
-                                text: qsTr("Do 10 minut"),
+                                text: qsTr("Up to 10 minutes"),
                                 value: 10
                             }
                         ]
@@ -339,11 +338,11 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Pořadí")
+                    text: qsTr("Order")
 
                     Picker {
-                        options: [qsTr("Čistá náhoda"), qsTr("Náhoda, oblíbené mají přednost"), qsTr("Od nejhranější"), qsTr("Od nejméně hrané"),
-                            qsTr("Od nejnovější"), qsTr("Od nejdéle neslyšené")].map((text, index) => ({
+                        options: [qsTr("Completely random"), qsTr("Random, favourites first"), qsTr("Most played first"), qsTr("Least played first"),
+                            qsTr("Newest first"), qsTr("Longest unheard first")].map((text, index) => ({
                                     text: text,
                                     value: index
                                 }))
@@ -354,11 +353,11 @@ Popup {
                     }
                 }
                 Rule {
-                    text: qsTr("Nejvíc skladeb")
+                    text: qsTr("Most songs")
 
                     Picker {
                         options: [25, 50, 100, 200, 0].map(count => ({
-                                    text: count ? String(count) : qsTr("Všechny"),
+                                    text: count ? String(count) : qsTr("All"),
                                     value: count
                                 }))
                         value: root.rules.limit ?? 100
@@ -375,12 +374,12 @@ Popup {
 
             Label {
                 Layout.fillWidth: true
-                text: root.matching > 0 ? qsTr("Odpovídá %1").arg(App.songs(root.matching)) : qsTr("Zatím neodpovídá nic")
+                text: root.matching > 0 ? qsTr("Matches %1").arg(App.songs(root.matching)) : qsTr("Nothing matches yet")
                 color: Theme.dim
                 font.pixelSize: 13
             }
             PillButton {
-                text: qsTr("Smazat")
+                text: qsTr("Delete")
                 danger: true
                 visible: root.key
                 onClicked: {
@@ -389,13 +388,13 @@ Popup {
                 }
             }
             PillButton {
-                text: qsTr("Zrušit")
+                text: qsTr("Cancel")
                 onClicked: root.close()
             }
             PillButton {
                 id: save
 
-                text: qsTr("Uložit")
+                text: qsTr("Save")
                 strong: true
                 onClicked: {
                     MixList.save(root.key, name.text, root.rules);

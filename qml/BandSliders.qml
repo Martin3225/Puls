@@ -21,7 +21,7 @@ Item {
         return head + rail * (0.5 - Math.max(-most, Math.min(most, gain)) / (2 * most));
     }
     function number(value: real): string {
-        return Math.abs(value).toLocaleString(Qt.locale("cs_CZ"), "f", value % 1 ? 1 : 0);
+        return Math.abs(value).toLocaleString(Qt.locale(), "f", value % 1 ? 1 : 0);
     }
 
     implicitHeight: 208

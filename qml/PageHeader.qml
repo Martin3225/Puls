@@ -18,7 +18,7 @@ RowLayout {
     IconButton {
         Layout.leftMargin: 10
         icon: "back"
-        tip: qsTr("Zpět")
+        tip: qsTr("Back")
         visible: root.canGoBack
         onClicked: root.back()
     }

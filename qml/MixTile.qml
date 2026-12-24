@@ -69,7 +69,7 @@ Item {
         anchors.right: pictures.right
         anchors.top: title.bottom
         anchors.topMargin: 2
-        text: root.empty ? qsTr("Zatím žádná skladba") : root.note
+        text: root.empty ? qsTr("No songs yet") : root.note
         color: Theme.dim
         font.pixelSize: 12
         wrapMode: Text.Wrap
@@ -125,7 +125,7 @@ Item {
                     iconSize: 18
                     color: "white"
                     fill: "white"
-                    tip: parent.modelData === "play" ? qsTr("Přehrát hned") : qsTr("Upravit pravidla")
+                    tip: parent.modelData === "play" ? qsTr("Play now") : qsTr("Edit the rules")
                     onClicked: parent.modelData === "play" ? MixList.play(root.key) : root.editRequested()
                 }
             }

@@ -11,7 +11,7 @@ Popup {
 
     function decibels(value: real): string {
         const rounded = Math.round(value * 10) / 10;
-        return (rounded < 0 ? "−" : "+") + Math.abs(rounded).toLocaleString(Qt.locale("cs_CZ"), "f", 1);
+        return (rounded < 0 ? "−" : "+") + Math.abs(rounded).toLocaleString(Qt.locale(), "f", 1);
     }
 
     parent: Overlay.overlay
@@ -78,12 +78,12 @@ Popup {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Ekvalizér")
+                    text: qsTr("Equalizer")
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                 }
                 Toggle {
-                    name: qsTr("Ekvalizér")
+                    name: qsTr("Equalizer")
                     checked: Settings.equalizer
                     onToggled: checked => Settings.equalizer = checked
                 }
@@ -91,7 +91,7 @@ Popup {
                     icon: "close"
                     size: 32
                     iconSize: 16
-                    Accessible.name: qsTr("Zavřít ekvalizér")
+                    Accessible.name: qsTr("Close the equalizer")
                     onClicked: root.close()
                 }
             }
@@ -113,7 +113,7 @@ Popup {
                     Label {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignRight
-                        text: SoundSettings.active && Math.abs(root.correction) >= 0.05 ? qsTr("Hlasitost dorovnána o %1 dB").arg(root.decibels(root.correction)) : qsTr("Hlasitost beze změny")
+                        text: SoundSettings.active && Math.abs(root.correction) >= 0.05 ? qsTr("Loudness evened out by %1 dB").arg(root.decibels(root.correction)) : qsTr("Loudness unchanged")
                         color: Theme.dim
                         font.pixelSize: 13
                     }
@@ -128,14 +128,14 @@ Popup {
 
                     Label {
                         Layout.fillWidth: true
-                        text: SoundSettings.own ? qsTr("Vlastní profil") : qsTr("Posuň táhla a ulož si vlastní profil. Dvojklik táhlo vynuluje.")
+                        text: SoundSettings.own ? qsTr("Own profile") : qsTr("Move the sliders and save a profile of your own. A double click resets a slider.")
                         color: Theme.dim
                         font.pixelSize: 13
                         wrapMode: Text.Wrap
                         visible: !SoundSettings.changed
                     }
                     PillButton {
-                        text: qsTr("Smazat profil")
+                        text: qsTr("Delete the profile")
                         danger: true
                         visible: SoundSettings.own && !SoundSettings.changed
                         onClicked: removal.open()
@@ -144,20 +144,20 @@ Popup {
                         id: name
 
                         Layout.fillWidth: true
-                        placeholderText: qsTr("Název profilu")
+                        placeholderText: qsTr("Name of the profile")
                         visible: SoundSettings.changed
                         onVisibleChanged: text = SoundSettings.own ? SoundSettings.profileName : ""
                         onAccepted: SoundSettings.save(text)
                     }
                     PillButton {
-                        text: qsTr("Uložit profil")
+                        text: qsTr("Save the profile")
                         strong: true
                         enabled: name.text.trim()
                         visible: SoundSettings.changed
                         onClicked: SoundSettings.save(name.text)
                     }
                     PillButton {
-                        text: qsTr("Vrátit")
+                        text: qsTr("Revert")
                         visible: SoundSettings.changed
                         onClicked: SoundSettings.revert()
                     }
@@ -169,7 +169,7 @@ Popup {
                 color: Theme.line
             }
             Label {
-                text: qsTr("Efekty")
+                text: qsTr("Effects")
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
             }
@@ -178,8 +178,8 @@ Popup {
                 spacing: 0
 
                 SettingRow {
-                    title: qsTr("Šířka sterea")
-                    note: Settings.stereoWidth === 1 ? qsTr("Jak je skladba nahraná") : Settings.stereoWidth === 0 ? qsTr("Mono") : qsTr("%1 %").arg(Math.round(Settings.stereoWidth * 100))
+                    title: qsTr("Stereo width")
+                    note: Settings.stereoWidth === 1 ? qsTr("As the song was recorded") : Settings.stereoWidth === 0 ? qsTr("Mono") : qsTr("%1%").arg(Math.round(Settings.stereoWidth * 100))
 
                     SeekBar {
                         width: 160
@@ -195,8 +195,8 @@ Popup {
                     }
                 }
                 SettingRow {
-                    title: qsTr("Prostor")
-                    note: Settings.room > 0 ? qsTr("Dozvuk místnosti %1 %").arg(Math.round(Settings.room * 100)) : qsTr("Bez dozvuku")
+                    title: qsTr("Room")
+                    note: Settings.room > 0 ? qsTr("Room reverberation %1%").arg(Math.round(Settings.room * 100)) : qsTr("No reverberation")
 
                     SeekBar {
                         width: 160
@@ -211,22 +211,22 @@ Popup {
                     }
                 }
                 SettingRow {
-                    title: qsTr("Sluchátka jako reproduktory")
-                    note: qsTr("Každé ucho uslyší trochu i druhou stranu, delší poslech tak méně unaví")
+                    title: qsTr("Headphones like speakers")
+                    note: qsTr("Each ear hears a little of the other side, so long listening tires less")
 
                     Toggle {
-                        name: qsTr("Sluchátka jako reproduktory")
+                        name: qsTr("Headphones like speakers")
                         anchors.verticalCenter: parent.verticalCenter
                         checked: Settings.headphones
                         onToggled: checked => Settings.headphones = checked
                     }
                 }
                 SettingRow {
-                    title: qsTr("Noční poslech")
-                    note: qsTr("Tiché pasáže zesílí a hlasité ztlumí")
+                    title: qsTr("Night listening")
+                    note: qsTr("Quiet passages get louder and loud ones quieter")
 
                     Toggle {
-                        name: qsTr("Noční poslech")
+                        name: qsTr("Night listening")
                         anchors.verticalCenter: parent.verticalCenter
                         checked: Settings.night
                         onToggled: checked => Settings.night = checked
@@ -239,9 +239,9 @@ Popup {
     ConfirmDialog {
         id: removal
 
-        title: qsTr("Smazat profil?")
-        text: qsTr("Profil „%1“ se smaže natrvalo.").arg(SoundSettings.profileName)
-        action: qsTr("Smazat")
+        title: qsTr("Delete the profile?")
+        text: qsTr("The profile “%1” will be deleted for good.").arg(SoundSettings.profileName)
+        action: qsTr("Delete")
         onAccepted: SoundSettings.remove(SoundSettings.profile)
     }
 }

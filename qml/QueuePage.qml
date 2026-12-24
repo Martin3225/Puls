@@ -54,20 +54,20 @@ Item {
 
         PageHeader {
             width: parent.width
-            title: qsTr("Fronta")
-            subtitle: Queue.count === 0 ? qsTr("Prázdná") : Queue.currentIndex >= 0 ? qsTr("%1. z %2").arg(Queue.currentIndex + 1).arg(Queue.count)
+            title: qsTr("Queue")
+            subtitle: Queue.count === 0 ? qsTr("Empty") : Queue.currentIndex >= 0 ? qsTr("%1 of %2").arg(Queue.currentIndex + 1).arg(Queue.count)
                                                                                     : App.songs(Queue.count)
 
             IconButton {
                 icon: "shuffle"
                 checked: Queue.shuffled
                 color: checked ? Theme.accent : Theme.text
-                tip: checked ? qsTr("Vrátit původní pořadí") : qsTr("Zamíchat zbytek")
+                tip: checked ? qsTr("Restore the original order") : qsTr("Shuffle the rest")
                 onClicked: Queue.shuffled = !Queue.shuffled
             }
             IconButton {
                 icon: "trash"
-                tip: qsTr("Vyprázdnit, nechat jen to, co hraje")
+                tip: qsTr("Clear everything except what is playing")
                 enabled: Queue.count > 1
                 onClicked: Queue.clearOthers()
             }
@@ -141,7 +141,7 @@ Item {
         }
         Label {
             anchors.centerIn: parent
-            text: qsTr("Pusť skladbu a tady uvidíš, co přijde po ní")
+            text: qsTr("Play a song and you will see here what comes after it")
             color: Theme.dim
             visible: Queue.count === 0
         }

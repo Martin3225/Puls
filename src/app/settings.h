@@ -58,6 +58,7 @@ class Settings : public QObject
     PULS_SETTING(bool, grid, setGrid, true)
     PULS_SETTING(int, sort, setSort, 0)
     PULS_SETTING(bool, ascending, setAscending, false)
+    PULS_SETTING(QString, language, setLanguage, QString()) // nothing for the language of the system, see chooseLanguage
     PULS_SETTING(int, colours, setColours, 0) // 0 as the system, 1 light, 2 dark
     PULS_SETTING(bool, pulse, setPulse, true)
     PULS_SETTING(bool, stillBackdrop, setStillBackdrop, false) // only the cover pulses

@@ -68,7 +68,7 @@ Popup {
             PillButton {
                 id: cancel
 
-                text: qsTr("Zrušit")
+                text: qsTr("Cancel")
                 onClicked: root.close()
             }
             PillButton {

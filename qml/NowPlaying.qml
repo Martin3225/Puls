@@ -61,7 +61,7 @@ Item {
         x: 12
         y: 10
         icon: "down"
-        tip: qsTr("Zpět do knihovny")
+        tip: qsTr("Back to the library")
         visible: root.folded
         onClicked: root.foldRequested()
     }
@@ -149,7 +149,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     color: "white"
                     font.pixelSize: 13
-                    text: root.film.error || qsTr("Načítám video…")
+                    text: root.film.error || qsTr("Loading the video…")
                 }
             }
         }
@@ -158,7 +158,7 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: 22
             horizontalAlignment: Text.AlignHCenter
-            text: root.empty ? qsTr("Nic nehraje") : root.song.title ?? ""
+            text: root.empty ? qsTr("Nothing is playing") : root.song.title ?? ""
             font.pixelSize: 21
             font.weight: Font.DemiBold
             maximumLineCount: 2
@@ -168,7 +168,7 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: 5
             horizontalAlignment: Text.AlignHCenter
-            text: root.empty ? qsTr("Vyber skladbu vlevo") : root.song.artist || root.song.album || root.song.folder || qsTr("Neznámý interpret")
+            text: root.empty ? qsTr("Choose a song on the left") : root.song.artist || root.song.album || root.song.folder || qsTr("Unknown artist")
             color: Theme.dim
             font.pixelSize: 15
         }
@@ -182,7 +182,7 @@ Item {
             IconButton {
                 icon: root.song.favorite ? "heart-filled" : "heart"
                 color: root.song.favorite ? Theme.accent : Theme.text
-                tip: root.song.favorite ? qsTr("Odebrat z oblíbených") : qsTr("Oblíbená")
+                tip: root.song.favorite ? qsTr("Remove from favourites") : qsTr("Favourite")
                 visible: !root.song.guest
                 onClicked: Library.setFavorite(Player.trackId, !root.song.favorite)
             }
@@ -191,30 +191,30 @@ Item {
                 enabled: root.video || !!root.song.youtubeId
                 checked: root.video
                 color: root.video ? Theme.accent : Theme.text
-                tip: root.video ? qsTr("Vypnout video (V)") : qsTr("Přehrát video (V)")
+                tip: root.video ? qsTr("Turn off the video (V)") : qsTr("Play the video (V)")
                 onClicked: root.videoToggled()
             }
             IconButton {
                 icon: "wave"
-                tip: qsTr("Vizualizace (F)")
+                tip: qsTr("Visualisation (F)")
                 onClicked: root.stageRequested(false)
             }
             IconButton {
                 icon: "link"
                 enabled: !!root.song.link
-                tip: qsTr("Zkopírovat odkaz (Ctrl+Shift+C)")
+                tip: qsTr("Copy the link (Ctrl+Shift+C)")
                 onClicked: App.copyLink(Player.trackId)
             }
             IconButton {
                 icon: "edit"
-                tip: qsTr("Upravit metadata (Ctrl+E)")
+                tip: qsTr("Edit metadata (Ctrl+E)")
                 onClicked: root.editRequested(Player.trackId)
             }
             IconButton {
                 id: more
 
                 icon: "more"
-                tip: qsTr("Další možnosti")
+                tip: qsTr("More options")
                 onClicked: root.menu.openFor(Player.trackId, more)
             }
         }
@@ -270,7 +270,7 @@ Item {
                 icon: "shuffle"
                 checked: Queue.shuffled
                 color: checked ? Theme.accent : Theme.text
-                tip: checked ? qsTr("Vypnout náhodné pořadí") : qsTr("Náhodné pořadí")
+                tip: checked ? qsTr("Turn off shuffle") : qsTr("Shuffle")
                 onClicked: Queue.shuffled = !Queue.shuffled
             }
             Item {
@@ -281,7 +281,7 @@ Item {
                 size: 46
                 iconSize: 22
                 filled: true
-                tip: qsTr("Předchozí")
+                tip: qsTr("Previous")
                 onClicked: Player.previous()
             }
             IconButton {
@@ -289,7 +289,7 @@ Item {
                 size: 62
                 iconSize: 28
                 filled: true
-                tip: Player.playing ? qsTr("Pozastavit (mezerník)") : qsTr("Přehrát (mezerník)")
+                tip: Player.playing ? qsTr("Pause (Space)") : qsTr("Play (Space)")
                 onClicked: Player.toggle()
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
@@ -299,7 +299,7 @@ Item {
                 size: 46
                 iconSize: 22
                 filled: true
-                tip: qsTr("Další")
+                tip: qsTr("Next")
                 onClicked: Player.next()
             }
             Item {
@@ -309,8 +309,8 @@ Item {
                 icon: Queue.repeat === Queue.One ? "repeat-one" : "repeat"
                 checked: Queue.repeat !== Queue.Off
                 color: checked ? Theme.accent : Theme.text
-                tip: Queue.repeat === Queue.Off ? qsTr("Opakovat frontu") : Queue.repeat === Queue.All ? qsTr("Opakovat jednu skladbu")
-                                                                                                       : qsTr("Neopakovat")
+                tip: Queue.repeat === Queue.Off ? qsTr("Repeat the queue") : Queue.repeat === Queue.All ? qsTr("Repeat one song")
+                                                                                                       : qsTr("Do not repeat")
                 onClicked: Queue.repeat = Queue.repeat === Queue.Off ? Queue.All : Queue.repeat === Queue.All ? Queue.One : Queue.Off
             }
         }
@@ -325,7 +325,7 @@ Item {
                 icon: "equalizer"
                 checked: SoundSettings.active
                 color: checked ? Theme.accent : Theme.text
-                tip: qsTr("Ekvalizér a efekty (E)")
+                tip: qsTr("Equalizer and effects (E)")
                 onClicked: root.soundRequested()
             }
             Item {
@@ -349,7 +349,7 @@ Item {
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Další: %1").arg(upNext.song.title ?? "")
+                    text: qsTr("Next: %1").arg(upNext.song.title ?? "")
                     color: Theme.dim
                     font.pixelSize: 13
                 }
@@ -364,7 +364,7 @@ Item {
             }
             IconButton {
                 icon: "queue"
-                tip: qsTr("Fronta")
+                tip: qsTr("Queue")
                 onClicked: root.queueRequested()
             }
         }

@@ -11,7 +11,7 @@ ScrollPage {
     FolderDialog {
         id: folderDialog
 
-        title: qsTr("Složka s hudbou")
+        title: qsTr("Music folder")
         currentFolder: "file://" + encodeURI(Settings.musicFolder)
         onAccepted: {
             const folder = decodeURIComponent(selectedFolder.toString().replace("file://", ""));
@@ -21,12 +21,12 @@ ScrollPage {
     }
 
     Section {
-        title: qsTr("Přehrávání")
+        title: qsTr("Playback")
 
         SettingRow {
-            title: qsTr("Prolínání skladeb")
-            note: Settings.crossfade > 0 ? qsTr("Konec skladby přejde do začátku další během %1 s").arg(Settings.crossfade.toLocaleString(Qt.locale("cs_CZ"), "f", Settings.crossfade % 1 ? 1 : 0))
-                                         : qsTr("Vypnuté, skladby na sebe navazují bez mezery")
+            title: qsTr("Crossfade")
+            note: Settings.crossfade > 0 ? qsTr("The end of a song blends into the start of the next one for %1 s").arg(Settings.crossfade.toLocaleString(Qt.locale(), "f", Settings.crossfade % 1 ? 1 : 0))
+                                         : qsTr("Off, songs follow each other without a gap")
 
             SeekBar {
                 width: 200
@@ -42,26 +42,26 @@ ScrollPage {
             }
         }
         SettingRow {
-            title: qsTr("Stejná hlasitost všech skladeb")
-            note: qsTr("Hlasité nahrávky se ztlumí, tiché zesílí. Soubory zůstanou beze změny.")
+            title: qsTr("Same loudness for all songs")
+            note: qsTr("Loud recordings are turned down, quiet ones up. The files stay as they are.")
 
             Toggle {
-                name: qsTr("Stejná hlasitost všech skladeb")
+                name: qsTr("Same loudness for all songs")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.levelling
                 onToggled: checked => Settings.levelling = checked
             }
         }
         SettingRow {
-            title: qsTr("Ekvalizér")
-            note: Settings.equalizer ? qsTr("Profil %1, hudba hraje stejně nahlas jako bez něj").arg(SoundSettings.profileName) : qsTr("Vypnutý")
+            title: qsTr("Equalizer")
+            note: Settings.equalizer ? qsTr("Profile %1, the music is as loud as without it").arg(SoundSettings.profileName) : qsTr("Off")
 
             PillButton {
-                text: qsTr("Upravit zvuk")
+                text: qsTr("Adjust the sound")
                 onClicked: root.soundRequested()
             }
             Toggle {
-                name: qsTr("Zapnout ekvalizér")
+                name: qsTr("Turn on the equalizer")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.equalizer
                 onToggled: checked => Settings.equalizer = checked
@@ -69,39 +69,39 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Knihovna")
+        title: qsTr("Library")
 
         SettingRow {
-            title: qsTr("Složka s hudbou")
-            note: Settings.musicFolder || qsTr("Zatím není vybraná")
+            title: qsTr("Music folder")
+            note: Settings.musicFolder || qsTr("Not chosen yet")
 
             PillButton {
-                text: qsTr("Změnit")
+                text: qsTr("Change")
                 onClicked: folderDialog.open()
             }
         }
         SettingRow {
-            title: qsTr("Rozbor zvuku")
-            note: Library.analysisTotal > 0 ? qsTr("Hotovo %1 z %2").arg(Library.analysed).arg(Library.analysisTotal)
-                                            : Library.unanalysed > 0 ? qsTr("Hlasitost, energie a tempo pro mixy. Chybí u %1.").arg(App.plural(Library.unanalysed, qsTr("skladby"), qsTr("skladeb"), qsTr("skladeb")))
-                                                                     : qsTr("Všechny skladby jsou změřené")
+            title: qsTr("Sound analysis")
+            note: Library.analysisTotal > 0 ? qsTr("%1 of %2 done").arg(Library.analysed).arg(Library.analysisTotal)
+                                            : Library.unanalysed > 0 ? qsTr("Loudness, energy and tempo for the mixes. Missing for %Ln song(s).", "", Library.unanalysed)
+                                                                     : qsTr("All songs are measured")
 
             PillButton {
-                text: Library.analysisTotal > 0 ? qsTr("Zastavit") : qsTr("Změřit všechny")
+                text: Library.analysisTotal > 0 ? qsTr("Stop") : qsTr("Measure all")
                 enabled: Library.analysisTotal > 0 || Library.unanalysed > 0
                 onClicked: Library.analysisTotal > 0 ? Library.cancelAnalysis() : Library.analyseEverything()
             }
         }
     }
     Section {
-        title: qsTr("Stahování a video")
+        title: qsTr("Downloads and video")
 
         SettingRow {
-            title: qsTr("Playlisty do vlastní složky")
-            note: qsTr("Každý stažený playlist dostane složku podle svého názvu")
+            title: qsTr("A folder for every playlist")
+            note: qsTr("Every downloaded playlist gets a folder with its name")
 
             Toggle {
-                name: qsTr("Playlisty do vlastní složky")
+                name: qsTr("A folder for every playlist")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.splitPlaylists
                 onToggled: checked => Settings.splitPlaylists = checked
@@ -110,8 +110,8 @@ ScrollPage {
         SettingRow {
             readonly property list<int> heights: [480, 720, 1080, 1440, 2160]
 
-            title: qsTr("Nejvyšší kvalita videa")
-            note: qsTr("Zvuk hraje vždycky ze souboru na disku")
+            title: qsTr("Highest video quality")
+            note: qsTr("The sound always comes from the file on the disk")
 
             Choice {
                 options: ["480p", "720p", "1080p", "1440p", "4K"]
@@ -121,34 +121,46 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Vzhled")
+        title: qsTr("Appearance")
 
         SettingRow {
-            title: qsTr("Barvy")
+            readonly property list<string> languages: ["", "en", "cs"]
+
+            title: qsTr("Language")
+            note: qsTr("Takes effect the next time Puls starts")
 
             Choice {
-                options: [qsTr("Podle systému"), qsTr("Světlé"), qsTr("Tmavé")]
+                options: [qsTr("System"), "English", "Čeština"]
+                current: parent.parent.languages.indexOf(Settings.language)
+                onChosen: index => Settings.language = parent.parent.languages[index]
+            }
+        }
+        SettingRow {
+            title: qsTr("Colours")
+
+            Choice {
+                options: [qsTr("System"), qsTr("Light"), qsTr("Dark")]
                 current: Settings.colours
                 onChosen: index => Settings.colours = index
             }
         }
         SettingRow {
-            title: qsTr("Pulzování do rytmu")
-            note: qsTr("Obal a pozadí reagují na basy, když je okno vidět a hudba hraje")
+            title: qsTr("Pulse with the beat")
+            note: qsTr("The cover and the background react to the bass while the window is visible and music plays")
 
             Toggle {
-                name: qsTr("Pulzování do rytmu")
+                name: qsTr("Pulse with the beat")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.pulse
                 onToggled: checked => Settings.pulse = checked
             }
         }
         SettingRow {
-            title: qsTr("Statické pozadí")
-            note: qsTr("Pozadí se do hudby nehýbe, pulzuje jen obal")
+            title: qsTr("Still background")
+            note: qsTr("The background does not move with the music, only the cover pulses")
 
             Toggle {
-                name: qsTr("Statické pozadí")
+                name: qsTr("Still background")
                 anchors.verticalCenter: parent.verticalCenter
                 enabled: Settings.pulse
                 checked: Settings.stillBackdrop || !Settings.pulse
@@ -156,22 +168,22 @@ ScrollPage {
             }
         }
         SettingRow {
-            title: qsTr("Záhlaví okna od systému")
-            note: qsTr("Místo vlastních tlačítek použije rámeček podle motivu Plasmy")
+            title: qsTr("Title bar from the system")
+            note: qsTr("Uses the window frame of your desktop theme instead of its own buttons")
 
             Toggle {
-                name: qsTr("Záhlaví okna od systému")
+                name: qsTr("Title bar from the system")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.systemFrame
                 onToggled: checked => Settings.systemFrame = checked
             }
         }
         SettingRow {
-            title: qsTr("Hrát dál po zavření okna")
-            note: qsTr("Přehrávač zůstane běžet a ovládá se z panelu nebo z Mi9Dash")
+            title: qsTr("Keep playing after the window is closed")
+            note: qsTr("The player keeps running and is controlled from the panel")
 
             Toggle {
-                name: qsTr("Hrát dál po zavření okna")
+                name: qsTr("Keep playing after the window is closed")
                 anchors.verticalCenter: parent.verticalCenter
                 checked: Settings.keepRunning
                 onToggled: checked => Settings.keepRunning = checked
@@ -179,7 +191,7 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Klávesové zkratky")
+        title: qsTr("Keyboard shortcuts")
 
         GridLayout {
             Layout.fillWidth: true
@@ -190,10 +202,10 @@ ScrollPage {
             rowSpacing: 9
 
             Repeater {
-                model: [[qsTr("Mezerník"), qsTr("Přehrát nebo pozastavit")], ["Ctrl + →  ←", qsTr("Další a předchozí skladba")], ["→  ←", qsTr("Posun o 5 sekund")],
-                    ["Ctrl + ↑  ↓", qsTr("Hlasitost")], ["Ctrl + Shift + C", qsTr("Zkopírovat odkaz na YouTube")], ["Ctrl + V", qsTr("Stáhnout odkaz ze schránky")],
-                    ["Ctrl + E", qsTr("Upravit metadata")], ["Ctrl + F", qsTr("Hledat")], ["F", qsTr("Vizualizace")], ["E", qsTr("Ekvalizér a efekty")], ["V", qsTr("Video k písničce")],
-                    ["F11", qsTr("Celá obrazovka")], ["Ctrl + Q", qsTr("Ukončit")]]
+                model: [[qsTr("Space"), qsTr("Play or pause")], ["Ctrl + →  ←", qsTr("Next and previous song")], ["→  ←", qsTr("Move by 5 seconds")],
+                    ["Ctrl + ↑  ↓", qsTr("Volume")], ["Ctrl + Shift + C", qsTr("Copy the link to YouTube")], ["Ctrl + V", qsTr("Download the link from the clipboard")],
+                    ["Ctrl + E", qsTr("Edit metadata")], ["Ctrl + F", qsTr("Search")], ["F", qsTr("Visualisation")], ["E", qsTr("Equalizer and effects")], ["V", qsTr("Video of the song")],
+                    ["F11", qsTr("Full screen")], ["Ctrl + Q", qsTr("Quit")]]
 
                 RowLayout {
                     id: shortcut

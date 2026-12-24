@@ -9,20 +9,20 @@ IconButton {
     readonly property alias choosing: menu.visible
 
     icon: "sort"
-    tip: choosing ? "" : qsTr("Zobrazení a řazení")
+    tip: choosing ? "" : qsTr("View and sorting")
     onClicked: menu.popup(root, width - menu.width, height + 4)
 
     DropMenu {
         id: menu
 
         MenuEntry {
-            text: qsTr("Obaly")
+            text: qsTr("Covers")
             iconName: "grid"
             chosen: Settings.grid
             onTriggered: Settings.grid = true
         }
         MenuEntry {
-            text: qsTr("Seznam")
+            text: qsTr("List")
             iconName: "list"
             chosen: !Settings.grid
             onTriggered: Settings.grid = false
@@ -31,8 +31,8 @@ IconButton {
             visible: root.sortable
         }
         Repeater {
-            model: !root.sortable ? [] : [qsTr("Datum souboru"), qsTr("Název"), qsTr("Interpret"), qsTr("Délka"), qsTr("Počet přehrání"),
-                qsTr("Naposledy přehrané"), qsTr("Hodnocení")]
+            model: !root.sortable ? [] : [qsTr("Date of the file"), qsTr("Title"), qsTr("Artist"), qsTr("Length"), qsTr("Number of plays"),
+                qsTr("Last played"), qsTr("Rating")]
 
             MenuEntry {
                 required property int index
@@ -51,7 +51,7 @@ IconButton {
         }
         MenuEntry {
             visible: root.sortable
-            text: qsTr("Obrátit pořadí")
+            text: qsTr("Reverse the order")
             iconName: Settings.ascending ? "up" : "down"
             onTriggered: Settings.ascending = !Settings.ascending
         }

@@ -24,7 +24,7 @@ Rectangle {
             iconSize: 17
             color: "#ffffff"
             fill: "#ffffff"
-            tip: qsTr("Zahrát jako další")
+            tip: qsTr("Play next")
             onClicked: App.playNext(root.trackId)
         }
         IconButton {
@@ -35,7 +35,7 @@ Rectangle {
             iconSize: 17
             color: "#ffffff"
             fill: "#ffffff"
-            tip: qsTr("Další možnosti")
+            tip: qsTr("More options")
             onClicked: root.menu.openFor(root.trackId, more)
         }
     }

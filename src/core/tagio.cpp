@@ -1,5 +1,6 @@
 #include "tagio.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
@@ -88,9 +89,15 @@ void findLink(const TagLib::FileRef &reference, const TagLib::PropertyMap &prope
     }
 }
 
+struct Text
+{
+    Q_DECLARE_TR_FUNCTIONS(Tags)
+};
+
 QString systemError(const char *what)
 {
-    return QStringLiteral("%1: %2").arg(QString::fromUtf8(what), QString::fromLocal8Bit(std::strerror(errno)));
+    const int error = errno; // before anything else can change it
+    return QStringLiteral("%1: %2").arg(Text::tr(what), QString::fromLocal8Bit(std::strerror(error)));
 }
 
 class Descriptor
@@ -208,7 +215,7 @@ QString applyChanges(const QString &file, const TagChanges &changes)
 {
     TagLib::FileRef reference(QFile::encodeName(file).constData(), true, TagLib::AudioProperties::Fast);
     if (reference.isNull()) {
-        return QStringLiteral("Tenhle typ souboru neumím upravit.");
+        return Text::tr("I cannot edit this type of file.");
     }
     TagLib::PropertyMap properties = reference.properties();
     const auto apply = [&properties](const char *key, const std::optional<QString> &value) {
@@ -246,7 +253,7 @@ QString applyChanges(const QString &file, const TagChanges &changes)
             pictures.append(picture);
         }
         if (!reference.setComplexProperties("PICTURE", pictures)) {
-            return QStringLiteral("Do tohoto typu souboru neumím vložit obal.");
+            return Text::tr("I cannot put a cover into this type of file.");
         }
     }
 
@@ -259,7 +266,7 @@ QString applyChanges(const QString &file, const TagChanges &changes)
     } else {
         saved = reference.save();
     }
-    return saved ? QString() : QStringLiteral("Metadata se nepodařilo uložit.");
+    return saved ? QString() : Text::tr("The metadata could not be saved.");
 }
 
 // TagLib does not notice when something cannot be written, so the copy has to prove itself.
@@ -334,7 +341,7 @@ QString writeTags(const QString &wanted, const TagChanges &changes)
     const QString file = QFileInfo(wanted).canonicalFilePath();
     const QFileInfo info(file);
     if (file.isEmpty()) {
-        return QStringLiteral("Soubor nejde najít: %1").arg(wanted);
+        return Text::tr("The file cannot be found: %1").arg(wanted);
     }
     const QByteArray original = QFile::encodeName(file);
     const QByteArray folder = QFile::encodeName(info.path());
@@ -347,7 +354,7 @@ QString writeTags(const QString &wanted, const TagChanges &changes)
     struct stat before{};
     struct stat folderBefore{};
     if (::stat(original.constData(), &before) != 0 || ::stat(folder.constData(), &folderBefore) != 0) {
-        return systemError("Soubor nejde přečíst");
+        return systemError(QT_TRANSLATE_NOOP("Tags", "The file cannot be read"));
     }
 
     struct Cleanup
@@ -366,11 +373,11 @@ QString writeTags(const QString &wanted, const TagChanges &changes)
         const Descriptor from(::open(original.constData(), O_RDONLY | O_CLOEXEC));
         const Descriptor to(::open(copy.constData(), O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
         if (from < 0 || to < 0) {
-            return systemError("Do složky nejde zapisovat");
+            return systemError(QT_TRANSLATE_NOOP("Tags", "The folder cannot be written to"));
         }
         cleanup.armed = true;
         if (!copyContents(from, to, before.st_size)) {
-            return systemError("Nepodařilo se připravit kopii");
+            return systemError(QT_TRANSLATE_NOOP("Tags", "The copy could not be prepared"));
         }
         copyAttributes(from, to);
     }
@@ -379,26 +386,26 @@ QString writeTags(const QString &wanted, const TagChanges &changes)
         return error;
     }
     if (!isGoodCopy(temporary, file, changes)) {
-        return QStringLiteral("Kontrola upravené kopie selhala, původní soubor zůstal beze změny.");
+        return Text::tr("The check of the edited copy failed, the original file stays unchanged.");
     }
 
     {
         const Descriptor to(::open(copy.constData(), O_RDWR | O_CLOEXEC));
         if (to < 0 || ::fchmod(to, before.st_mode & 07777) != 0 || ::fsync(to) != 0) {
-            return systemError("Nepodařilo se dokončit zápis");
+            return systemError(QT_TRANSLATE_NOOP("Tags", "Writing could not be finished"));
         }
         const timespec times[2] = {before.st_atim, before.st_mtim};
         if (::futimens(to, times) != 0) {
-            return systemError("Nepodařilo se zachovat čas změny");
+            return systemError(QT_TRANSLATE_NOOP("Tags", "The time of the change could not be kept"));
         }
     }
     struct stat now{};
     if (::stat(original.constData(), &now) != 0 || now.st_ino != before.st_ino || now.st_size != before.st_size
         || now.st_mtim.tv_sec != before.st_mtim.tv_sec || now.st_mtim.tv_nsec != before.st_mtim.tv_nsec) {
-        return QStringLiteral("Soubor mezitím změnil jiný program, úprava se neprovedla.");
+        return Text::tr("Another program has changed the file meanwhile, the edit was not made.");
     }
     if (::rename(copy.constData(), original.constData()) != 0) {
-        return systemError("Nepodařilo se nahradit původní soubor");
+        return systemError(QT_TRANSLATE_NOOP("Tags", "The original file could not be replaced"));
     }
     cleanup.armed = false;
     const timespec folderTimes[2] = {folderBefore.st_atim, folderBefore.st_mtim};

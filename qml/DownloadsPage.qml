@@ -14,7 +14,7 @@ Item {
         if (Downloads.add(field.text) > 0)
             field.clear();
         else
-            App.notify(qsTr("Tohle není odkaz"));
+            App.notify(qsTr("This is not a link"));
     }
 
     onVisibleChanged: {
@@ -37,7 +37,7 @@ Item {
                 Layout.fillWidth: true
                 icon: "link"
                 clearable: true
-                placeholderText: qsTr("Odkaz na video nebo playlist")
+                placeholderText: qsTr("Link to a video or a playlist")
                 onAccepted: root.start()
                 Keys.onEscapePressed: {
                     clear();
@@ -45,7 +45,7 @@ Item {
                 }
             }
             PillButton {
-                text: qsTr("Stáhnout")
+                text: qsTr("Download")
                 strong: true
                 enabled: field.text
                 onClicked: root.start()
@@ -58,7 +58,7 @@ Item {
             spacing: 8
 
             Label {
-                text: qsTr("Ukládat do")
+                text: qsTr("Save to")
                 color: Theme.dim
                 font.pixelSize: 13
             }
@@ -67,14 +67,14 @@ Item {
 
                 Layout.maximumWidth: root.width * 0.5
                 icon: "folder"
-                text: Settings.downloadFolder || qsTr("Hlavní složka")
+                text: Settings.downloadFolder || qsTr("Main folder")
                 onClicked: folderMenu.popup(folderButton, 0, folderButton.height + 4)
             }
             Item {
                 Layout.fillWidth: true
             }
             PillButton {
-                text: qsTr("Uklidit hotové")
+                text: qsTr("Clear finished")
                 visible: Downloads.count > Downloads.pending
                 onClicked: Downloads.clearFinished()
             }
@@ -98,7 +98,7 @@ Item {
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: qsTr("Ke stahování je potřeba program yt-dlp. Nainstaluješ ho v terminálu tímhle příkazem:")
+                    text: qsTr("Downloading needs the program yt-dlp. Install it in a terminal with this command:")
                 }
                 Row {
                     spacing: 10
@@ -110,7 +110,7 @@ Item {
                         font.weight: Font.Medium
                     }
                     PillButton {
-                        text: qsTr("Zkopírovat")
+                        text: qsTr("Copy")
                         onClicked: App.copyText("sudo pacman -S yt-dlp deno")
                     }
                 }
@@ -153,7 +153,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: qsTr("Zkopíruj odkaz a zmáčkni Ctrl+V kdekoliv v okně")
+                text: qsTr("Copy a link and press Ctrl+V anywhere in the window")
                 font.weight: Font.Medium
             }
             Label {
@@ -162,7 +162,7 @@ Item {
                 wrapMode: Text.Wrap
                 color: Theme.dim
                 font.pixelSize: 13
-                text: qsTr("Uloží se zvuk v m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně máš, to se přeskočí.")
+                text: qsTr("The sound is saved as m4a with the whole thumbnail, title, artist, description and link. What you already have in the library is skipped.")
             }
         }
     }
@@ -181,7 +181,7 @@ Item {
             MenuEntry {
                 required property string modelData
 
-                text: modelData || qsTr("Hlavní složka")
+                text: modelData || qsTr("Main folder")
                 iconName: modelData === Settings.downloadFolder ? "check" : "folder"
                 onTriggered: Settings.downloadFolder = modelData
             }

@@ -79,7 +79,7 @@ VideoItem::VideoItem(QQuickItem *parent)
                 m_retried = true; // the address may just have been too old
                 load();
             } else {
-                setError(tr("Video se nepodařilo načíst."));
+                setError(tr("The video could not be loaded."));
             }
         }
     });

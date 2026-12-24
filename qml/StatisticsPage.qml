@@ -22,7 +22,7 @@ ScrollPage {
         spacing: 6
 
         Choice {
-            options: [qsTr("Týden"), qsTr("Měsíc"), qsTr("Rok"), qsTr("Celkem")]
+            options: [qsTr("Week"), qsTr("Month"), qsTr("Year"), qsTr("All time")]
             current: stats.period
             onChosen: index => stats.period = index
         }
@@ -31,7 +31,7 @@ ScrollPage {
         }
         IconButton {
             icon: "back"
-            tip: qsTr("Předchozí období")
+            tip: qsTr("Previous period")
             enabled: stats.hasPrevious
             visible: stats.period !== Statistics.Everything
             onClicked: stats.previous()
@@ -42,7 +42,7 @@ ScrollPage {
         }
         IconButton {
             icon: "forward"
-            tip: qsTr("Další období")
+            tip: qsTr("Next period")
             enabled: stats.hasNext
             visible: stats.period !== Statistics.Everything
             onClicked: stats.next()
@@ -65,7 +65,7 @@ ScrollPage {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: stats.hasPrevious ? qsTr("V tomhle období nic nehrálo") : qsTr("Statistiky se začnou počítat s první skladbou")
+            text: stats.hasPrevious ? qsTr("Nothing played in this period") : qsTr("Statistics start with the first song")
             font.weight: Font.Medium
         }
         Label {
@@ -74,7 +74,7 @@ ScrollPage {
             wrapMode: Text.Wrap
             color: Theme.dim
             font.pixelSize: 13
-            text: qsTr("Jako přehrání se počítá skladba, ze které hrála aspoň polovina nebo čtyři minuty")
+            text: qsTr("A song counts as played after half of it or four minutes")
         }
     }
 
@@ -100,14 +100,14 @@ ScrollPage {
         Label {
             x: 20
             y: 20
-            text: stats.period === Statistics.Year ? qsTr("Tvůj rok %1").arg(stats.title) : qsTr("Tvůj %1").arg(stats.title)
+            text: stats.period === Statistics.Year ? qsTr("Your year %1").arg(stats.title) : qsTr("Your %1").arg(stats.title)
             font.pixelSize: 18
             font.weight: Font.DemiBold
         }
         Label {
             x: 20
             y: 46
-            text: qsTr("Přehled v pár obrázcích, hodí se i ke sdílení")
+            text: qsTr("An overview in a few pictures, good for sharing too")
             color: Theme.dim
             font.pixelSize: 13
         }
@@ -115,7 +115,7 @@ ScrollPage {
             anchors.right: parent.right
             anchors.rightMargin: 20
             anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Přehrát")
+            text: qsTr("Play")
             icon: "play"
             strong: true
             onClicked: root.recapRequested(stats.period, stats.day)
@@ -131,24 +131,24 @@ ScrollPage {
 
         NumberTile {
             value: App.longTime(stats.seconds)
-            name: qsTr("Hudba hrála")
+            name: qsTr("Music played")
         }
         NumberTile {
-            value: stats.plays.toLocaleString(Qt.locale("cs_CZ"), "f", 0)
-            name: qsTr("Přehrání")
+            value: stats.plays.toLocaleString(Qt.locale(), "f", 0)
+            name: qsTr("Plays")
         }
         NumberTile {
-            value: stats.songs.toLocaleString(Qt.locale("cs_CZ"), "f", 0)
-            name: qsTr("Různé skladby")
+            value: stats.songs.toLocaleString(Qt.locale(), "f", 0)
+            name: qsTr("Different songs")
         }
         NumberTile {
             value: stats.period === Statistics.Week ? stats.artists : stats.longestStreak
-            name: stats.period === Statistics.Week ? qsTr("Interpreti") : qsTr("Nejvíc dní v řadě")
+            name: stats.period === Statistics.Week ? qsTr("Artists") : qsTr("Most days in a row")
         }
     }
 
     Section {
-        title: stats.period === Statistics.Week || stats.period === Statistics.Month ? qsTr("Den po dni") : qsTr("Měsíc po měsíci")
+        title: stats.period === Statistics.Week || stats.period === Statistics.Month ? qsTr("Day by day") : qsTr("Month by month")
         visible: !stats.empty
 
         BarChart {
@@ -158,7 +158,7 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Kdy hudba hraje")
+        title: qsTr("When music plays")
         visible: !stats.empty
 
         Label {
@@ -173,7 +173,7 @@ ScrollPage {
         }
     }
     Section {
-        title: qsTr("Nejhranější skladby")
+        title: qsTr("Most played songs")
         visible: stats.topSongs.length > 0
 
         Repeater {
@@ -188,19 +188,19 @@ ScrollPage {
             Layout.topMargin: 4
 
             PillButton {
-                text: qsTr("Přehrát všechny")
+                text: qsTr("Play all")
                 icon: "play"
                 onClicked: stats.playTop(100)
             }
             PillButton {
-                text: qsTr("Ukázat víc")
+                text: qsTr("Show more")
                 visible: stats.topSongs.length > root.shownSongs
                 onClicked: root.shownSongs = 50
             }
         }
     }
     Section {
-        title: qsTr("Nejhranější interpreti")
+        title: qsTr("Most played artists")
         visible: stats.topArtists.length > 0
 
         Repeater {

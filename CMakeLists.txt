@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 option(PULS_SANITIZE "Sanitizers for the tests: thread or address" "")
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent DBus Gui Network Qml Quick QuickControls2 ShaderTools Svg Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent DBus Gui LinguistTools Network Qml Quick QuickControls2 ShaderTools Svg Test)
 find_package(KF6DBusAddons REQUIRED)
 find_package(KF6WindowSystem REQUIRED)
 find_package(KWayland QUIET) # optional: nothing is drawn while another window covers the player
@@ -43,6 +43,7 @@ add_library(puls-core STATIC
     src/core/files.cpp
     src/core/library.cpp
     src/core/mixes.cpp
+    src/core/moods.cpp
     src/core/player.cpp
     src/core/playqueue.cpp
     src/core/statistics.cpp
@@ -75,6 +76,7 @@ qt_add_qml_module(puls-app
         src/app/foreign.cpp src/app/foreign.h
         src/app/icons.cpp src/app/icons.h
         src/app/inhibition.cpp src/app/inhibition.h
+        src/app/language.cpp src/app/language.h
         src/app/launch.cpp src/app/launch.h
         src/app/mpris.cpp src/app/mpris.h
         src/app/services.cpp src/app/services.h
@@ -112,6 +114,14 @@ endif()
 
 qt_add_executable(puls src/app/main.cpp)
 target_link_libraries(puls PRIVATE puls-app KF6::DBusAddons)
+# After a change of texts: cmake --build build -t update_translations. The English file has only the plurals.
+qt_add_translations(puls-app
+    SOURCE_TARGETS puls-core puls-app puls
+    TS_FILES i18n/puls_cs.ts
+    PLURALS_TS_FILE i18n/puls_en.ts
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -locations none -no-obsolete
+)
 include(GNUInstallDirs)
 install(TARGETS puls)
 # The path has to be whole: by it KDE recognises the program that may see where windows are.
@@ -134,6 +144,7 @@ puls_test(tst_downloads puls-app)
 puls_test(tst_sync puls-app)
 puls_test(tst_covers puls-app)
 puls_test(tst_sound puls-app)
+puls_test(tst_language puls-app)
 
 add_executable(tst_ui tests/tst_ui.cpp)
 set_target_properties(tst_ui PROPERTIES AUTOMOC ON)

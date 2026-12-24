@@ -55,7 +55,7 @@ Item {
         anchors.fill: parent
         icon: root.lastDirection < 0 ? "up" : "down"
         color: Theme.accent
-        tip: qsTr("Přejít na skladbu, která hraje")
+        tip: qsTr("Go to the song that is playing")
         onClicked: root.clicked()
     }
 }

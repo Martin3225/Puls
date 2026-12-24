@@ -224,7 +224,7 @@ std::unique_ptr<QProcess> PhoneSync::makeLister()
     connect(process.get(), &QProcess::finished, this, &PhoneSync::listed);
     connect(process.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
-            fail(tr("Chybí program find."));
+            fail(tr("The program find is missing."));
         }
     });
     connect(process.get(), &QProcess::readyReadStandardOutput, this, [this] {
@@ -264,7 +264,7 @@ std::unique_ptr<QProcess> PhoneSync::makeWorker()
     connect(process.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             m_waiting.stop();
-            m_errors.append(tr("Program %1 nejde spustit.").arg(m_worker->program()));
+            m_errors.append(tr("The program %1 cannot be started.").arg(m_worker->program()));
             next();
         }
     });
@@ -276,7 +276,7 @@ void PhoneSync::runOutOfPatience()
     if (m_state != Working) {
         Background::interrupt(*m_listHere);
         Background::interrupt(*m_listThere);
-        failWithoutPhone(tr("Telefon neodpovídá. Odemkni ho a zkus to znovu."));
+        failWithoutPhone(tr("The phone does not respond. Unlock it and try again."));
         return;
     }
     // What has already arrived goes to its place, but everything else needs the phone. The program that
@@ -340,7 +340,7 @@ void PhoneSync::lookForPhones()
         return QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}, {QStringLiteral("reachable"), reachable}};
     };
     if (!pretendedPhone().isEmpty()) {
-        m_phones = {describe(QStringLiteral("test"), tr("Zkušební telefon"), QDir(pretendedPhone()).exists())};
+        m_phones = {describe(QStringLiteral("test"), tr("Test phone"), QDir(pretendedPhone()).exists())};
         emit phonesChanged();
         return;
     }
@@ -399,7 +399,7 @@ QVariantList PhoneSync::storages() const
     const auto describe = [](const QString &path, const QString &name) { return QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("name"), name}}; };
     const QString chosen = m_settings.phoneStorage();
     const QString own = m_storages.isEmpty() ? QString() : m_storages.constFirst().name;
-    QVariantList storages{describe({}, own.isEmpty() ? tr("Vnitřní úložiště") : own)};
+    QVariantList storages{describe({}, own.isEmpty() ? tr("Internal storage") : own)};
     bool isKnown = chosen.isEmpty();
     for (const PhoneStorage &storage : m_storages.mid(1)) {
         storages.append(describe(storage.path, storage.name));
@@ -428,7 +428,7 @@ void PhoneSync::useStorage(const QString &point, const QList<PhoneStorage> &stor
     const QString chosen = m_settings.phoneStorage();
     const bool isThere = std::any_of(storages.begin(), storages.end(), [&chosen](const PhoneStorage &storage) { return storage.path == chosen; });
     if (!chosen.isEmpty() && !isThere) { // nothing else may take the place of a card that is out
-        fail(tr("Vybrané úložiště teď v telefonu není. Vlož kartu, nebo níž vyber jiné."));
+        fail(tr("The chosen storage is not in the phone now. Insert the card or choose another one below."));
         return;
     }
     m_storage = point + (chosen.isEmpty() ? storages.constFirst().path : chosen);
@@ -440,7 +440,7 @@ void PhoneSync::mount()
     if (!pretendedPhone().isEmpty()) {
         QList<PhoneStorage> storages{{pretendedPhone(), {}}};
         if (!pretendedCard().isEmpty()) {
-            storages.append({pretendedCard(), tr("Zkušební karta")});
+            storages.append({pretendedCard(), tr("Test card")});
         }
         useStorage({}, storages);
         return;
@@ -450,8 +450,8 @@ void PhoneSync::mount()
     const QString sftp = devicePath(id) + QStringLiteral("/sftp");
     const auto refused = [this](const QDBusMessage &reply) {
         const bool missing = reply.errorName().contains(u"UnknownObject") || reply.errorName().contains(u"UnknownMethod");
-        fail(missing ? tr("Telefon nesdílí soubory. V aplikaci KDE Connect v telefonu zapni „Zpřístupnění souborového systému“.")
-                     : tr("KDE Connect neodpovídá: %1").arg(reply.errorMessage()));
+        fail(missing ? tr("The phone does not share its files. In KDE Connect in the phone turn on “Filesystem expose”.")
+                     : tr("KDE Connect does not respond: %1").arg(reply.errorMessage()));
     };
     const auto findFolder = [this, attempt, sftp, refused] {
         ask(sftp, kSftp, QStringLiteral("mountPoint"), {}, 10'000, [this, attempt, sftp, refused](const QDBusMessage &reply) {
@@ -502,7 +502,7 @@ void PhoneSync::mount()
             ask(sftp, kSftp, QStringLiteral("getMountError"), {}, 10'000, [this, attempt](const QDBusMessage &reply) {
                 if (attempt == m_attempt) {
                     const QString reason = reply.arguments().value(0).toString();
-                    fail(reason.isEmpty() ? tr("K souborům v telefonu se nejde připojit.") : tr("K souborům v telefonu se nejde připojit: %1").arg(reason));
+                    fail(reason.isEmpty() ? tr("Cannot connect to the files in the phone.") : tr("Cannot connect to the files in the phone: %1").arg(reason));
                 }
             });
         });
@@ -609,7 +609,7 @@ void PhoneSync::begin(bool isCreating)
 {
     m_isCreating = isCreating;
     if (QStandardPaths::findExecutable(QStringLiteral("rsync")).isEmpty()) {
-        fail(tr("Chybí program rsync. Nainstaluj balíček rsync a zkus to znovu."));
+        fail(tr("The program rsync is missing. Install the package rsync and try again."));
         return;
     }
     if (const QString trouble = m_library.trouble(); !trouble.isEmpty()) {
@@ -617,12 +617,12 @@ void PhoneSync::begin(bool isCreating)
         return;
     }
     if (!isReachable()) {
-        fail(tr("Telefon není v dosahu. Musí být na stejné síti a mít spuštěný KDE Connect."));
+        fail(tr("The phone is out of reach. It has to be on the same network with KDE Connect running."));
         return;
     }
     m_inside = QDir::cleanPath(u'/' + (m_settings.phoneFolder().isEmpty() ? usualFolder() : m_settings.phoneFolder())).mid(1);
     if (m_inside.isEmpty()) {
-        fail(tr("Chybí název složky s hudbou v telefonu."));
+        fail(tr("The name of the music folder in the phone is missing."));
         return;
     }
     m_phone = phoneId();
@@ -663,7 +663,7 @@ void PhoneSync::listed()
     const auto errorOf = [](QProcess &process) { return QString::fromUtf8(process.readAllStandardError()).trimmed().section(u'\n', 0, 0); };
     // Half a listing would make the other half look deleted.
     if (broken(*m_listHere)) {
-        fail(tr("Složka s hudbou v počítači nejde přečíst: %1").arg(errorOf(*m_listHere)));
+        fail(tr("The music folder in the computer cannot be read: %1").arg(errorOf(*m_listHere)));
         return;
     }
     if (broken(*m_listThere)) {
@@ -671,7 +671,7 @@ void PhoneSync::listed()
         if (isLostConnection(error)) {
             failWithoutPhone(explain(error));
         } else if (error.contains(m_folder) && error.contains(u"No such file")) {
-            fail(tr("V telefonu není složka %1. Můžeš ji vytvořit, nebo níž zadat jinou.").arg(m_inside), true);
+            fail(tr("There is no folder %1 in the phone. You can create it or enter another one below.").arg(m_inside), true);
         } else {
             fail(explain(error));
         }
@@ -683,7 +683,7 @@ void PhoneSync::listed()
     // What is left when a disk or a phone goes away is an ordinary empty folder, and that must not
     // look like everything had been deleted.
     if ((here.files.isEmpty() && m_library.count() > 0) || (checking && here.device != m_here.device)) {
-        fail(tr("Složka s hudbou v počítači teď není dostupná."));
+        fail(tr("The music folder in the computer is not available now."));
         return;
     }
     if (there.device == 0 || (checking && there.device != m_there.device) || (pretendedPhone().isEmpty() && !there.fileSystem.startsWith(u"fuse"))) {
@@ -708,7 +708,7 @@ void PhoneSync::listed()
         m_edits = edits;
     });
     if (!remembered) {
-        fail(tr("Databáze nejde použít, takže nevím, co je od minula nové."));
+        fail(tr("The database cannot be used, so there is no telling what is new since last time."));
         return;
     }
     m_here = here;
@@ -723,7 +723,7 @@ void PhoneSync::listed()
             carryOut(decision->choices);
             return;
         }
-        setState(Ready, tr("Mezitím se něco změnilo. Projdi si to prosím znovu."), true);
+        setState(Ready, tr("Something has changed meanwhile. Please go through it again."), true);
     } else {
         setState(Ready);
     }
@@ -736,18 +736,18 @@ void PhoneSync::finished()
     QString message;
     bool trouble = false;
     if (m_stopped) {
-        message = tr("Zastaveno. Co se stihlo přenést, zůstalo.");
+        message = tr("Stopped. What was already copied stays.");
     } else if (!m_errors.isEmpty()) {
         message = explain(m_errors.constFirst());
         trouble = true;
     } else if (files() > 0) {
-        message = tr("Hotovo, ale ještě něco zbývá. Projdi si to prosím níž.");
+        message = tr("Done, but something is left. Please go through it below.");
     } else if (undecided() > 0) {
-        message = tr("Hotovo. Co nemá rozhodnutí, zůstalo, jak bylo.");
+        message = tr("Done. What was not decided stays as it was.");
     } else if (!m_plan.skipped.isEmpty()) {
-        message = tr("Hotovo, až na vynechané soubory.");
+        message = tr("Done, except for the files left out.");
     } else {
-        message = tr("Hotovo, počítač i telefon mají stejnou hudbu.");
+        message = tr("Done, the computer and the phone have the same music.");
     }
     if (m_isOutdated) {
         m_plan = {};
@@ -778,19 +778,19 @@ QVariantList PhoneSync::groups() const
                                   {QStringLiteral("names"), names}});
     };
     const auto name = [](const SyncItem &item) { return item.path; };
-    const auto onlyHere = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  stejně se v telefonu jmenuje %2").arg(item.path, item.namesake); };
-    const auto onlyInPhone = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  stejně se v počítači jmenuje %2").arg(item.path, item.namesake); };
+    const auto onlyHere = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  the phone has the same name at %2").arg(item.path, item.namesake); };
+    const auto onlyInPhone = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  the computer has the same name at %2").arg(item.path, item.namesake); };
     const auto places = [](const SyncMove &move) {
         const QString file = Files::fileName(move.here);
         if (file != Files::fileName(move.there)) {
-            return tr("počítač %1, telefon %2").arg(move.here, move.there);
+            return tr("computer %1, phone %2").arg(move.here, move.there);
         }
-        const auto folder = [](const QString &path) { return path.contains(u'/') ? path.section(u'/', 0, -2) : tr("hlavní složka"); };
-        return tr("%1  ·  počítač %2, telefon %3").arg(file, folder(move.here), folder(move.there));
+        const auto folder = [](const QString &path) { return path.contains(u'/') ? path.section(u'/', 0, -2) : tr("main folder"); };
+        return tr("%1  ·  computer %2, phone %3").arg(file, folder(move.here), folder(move.there));
     };
     const auto versions = [](const SyncItem &item) {
-        const QString newer = item.newer > 0 ? tr("novější je v počítači") : item.newer < 0 ? tr("novější je v telefonu") : tr("stejně staré");
-        return tr("%1  ·  počítač %2, telefon %3, %4").arg(item.path, App::size(static_cast<double>(item.size)), App::size(static_cast<double>(item.otherSize)), newer);
+        const QString newer = item.newer > 0 ? tr("the one in the computer is newer") : item.newer < 0 ? tr("the one in the phone is newer") : tr("equally old");
+        return tr("%1  ·  computer %2, phone %3, %4").arg(item.path, App::size(static_cast<double>(item.size)), App::size(static_cast<double>(item.otherSize)), newer);
     };
     add(ToPhone, m_plan.toPhone, bytesOf(m_plan.toPhone), onlyHere);
     add(ToComputer, m_plan.toComputer, bytesOf(m_plan.toComputer), onlyInPhone);
@@ -926,7 +926,7 @@ void PhoneSync::carryOut(const QVariantMap &decisions)
     const QString root = m_root;
     const qint64 incoming = bytesOf(work.toComputer) + bytesOf(work.versionsForComputer);
     if (incoming > 0 && QStorageInfo(root).bytesAvailable() < incoming + 200'000'000) {
-        setState(Ready, tr("V počítači není dost místa."), true);
+        setState(Ready, tr("There is not enough space in the computer."), true);
         emit planChanged();
         return;
     }
@@ -1041,7 +1041,7 @@ void PhoneSync::carryOut(const QVariantMap &decisions)
             }
         }
         m_steps.push_back({.inPhone = false, .work = [this, waiting] {
-            inBackground([waiting] { return Outcome{QDir().mkpath(waiting) ? QStringList() : QStringList(tr("Do složky s hudbou nejde zapisovat.")), {}}; });
+            inBackground([waiting] { return Outcome{QDir().mkpath(waiting) ? QStringList() : QStringList(tr("The music folder cannot be written to.")), {}}; });
         }});
         m_steps.push_back({.work = [this, root, waiting, items = work.toComputer + work.versionsForComputer] {
             m_landing.push_back({.inPhone = false, .work = [this, root, waiting] {
@@ -1049,7 +1049,7 @@ void PhoneSync::carryOut(const QVariantMap &decisions)
                     Outcome outcome;
                     // After a power cut a song that was only half written, or one that is not in its
                     // place although it was noted, would look like a new version for the phone.
-                    const Outcome broken{QStringList(tr("Disk s hudbou nahlásil chybu při zápisu.")), {}};
+                    const Outcome broken{QStringList(tr("The disk with the music reported an error while writing.")), {}};
                     if (!Files::flush(waiting)) {
                         return broken;
                     }
@@ -1088,9 +1088,9 @@ void PhoneSync::carryOut(const QVariantMap &decisions)
                 Outcome outcome;
                 for (auto file = files.cbegin(); file != files.cend(); ++file) {
                     if (stateOf(root + u'/' + file.key()) != *file) {
-                        outcome.errors.append(tr("%1 se mezitím v počítači změnil, zůstal tak, jak je.").arg(file.key()));
+                        outcome.errors.append(tr("%1 has changed in the computer meanwhile, it stays as it is.").arg(file.key()));
                     } else if (!Files::moveToTrash(root + u'/' + file.key())) {
-                        outcome.errors.append(tr("%1 nejde přesunout do koše.").arg(file.key()));
+                        outcome.errors.append(tr("%1 cannot be moved to the trash.").arg(file.key()));
                     }
                 }
                 return outcome;
@@ -1119,7 +1119,7 @@ void PhoneSync::next()
     emit progressChanged();
     if (m_isLost) {
         m_library.rescan();
-        failWithoutPhone(tr("Telefon přestal odpovídat. Co se stihlo přenést, zůstalo."));
+        failWithoutPhone(tr("The phone stopped responding. What was already copied stays."));
         return;
     }
     list();
@@ -1264,25 +1264,25 @@ void PhoneSync::addErrors(const QByteArray &errors)
         if (line.contains(u"failed to set times") || line.startsWith(u"rsync error: some files") || line.startsWith(u"xargs:") || m_errors.size() >= 20) {
             continue;
         }
-        m_errors.append(line.startsWith(kChanged) ? tr("%1 se mezitím v telefonu změnil, zůstal tak, jak je.").arg(line.sliced(kChanged.size())) : line.trimmed());
+        m_errors.append(line.startsWith(kChanged) ? tr("%1 has changed in the phone meanwhile, it stays as it is.").arg(line.sliced(kChanged.size())) : line.trimmed());
     }
 }
 
 QString PhoneSync::explain(const QString &error)
 {
     if (isLostConnection(error)) {
-        return tr("Spojení s telefonem se přerušilo. Zkus to znovu, přenese se jen zbytek.");
+        return tr("The connection to the phone was lost. Try again, only the rest will be copied.");
     }
     if (error.contains(u"No space left")) {
-        return tr("V telefonu už není místo.");
+        return tr("There is no space left in the phone.");
     }
     if (error.contains(u"Permission denied")) {
-        return tr("Chybí oprávnění: %1").arg(error);
+        return tr("Permission is missing: %1").arg(error);
     }
     if (error.contains(u"Operation not permitted")) {
-        return tr("Zápis byl odmítnut, možná v telefonu došlo místo: %1").arg(error);
+        return tr("Writing was refused, the phone may be out of space: %1").arg(error);
     }
-    return error.isEmpty() ? tr("Telefon se nepodařilo přečíst.") : tr("Něco se nepřeneslo: %1").arg(error);
+    return error.isEmpty() ? tr("The phone could not be read.") : tr("Something was not copied: %1").arg(error);
 }
 
 void PhoneSync::stop()
