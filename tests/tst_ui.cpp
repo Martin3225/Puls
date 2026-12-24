@@ -79,7 +79,7 @@ private:
         }
         return nullptr;
     }
-    QPoint centre(QQuickItem *item) { return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint(); }
+    QPoint centre(const QQuickItem *item) const { return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint(); }
     bool click(const QString &name, Qt::MouseButton button = Qt::LeftButton)
     {
         QQuickItem *item = nullptr;
@@ -430,6 +430,39 @@ private slots:
         QVERIFY(spin(120, 60) < -0.9 * whole);
     }
 
+    void volumeWheel()
+    {
+        const Settings &settings = m_services->settings;
+        m_services->settings.setVolume(0.5);
+        const QQuickItem *button = find("Hlasitost 50 %");
+        QVERIFY(button);
+        const QPoint icon = centre(button);
+        turnWheel(120, icon);
+        QCOMPARE(settings.volume(), 0.55);
+        QCOMPARE(m_services->player.volume(), 0.55);
+        for (int i = 0; i < 7; ++i) {
+            turnWheel(-15, icon);
+        }
+        QCOMPARE(settings.volume(), 0.55); // not a whole step yet
+        turnWheel(-15, icon);
+        QCOMPARE(settings.volume(), 0.5);
+        turnWheel(-2400, icon);
+        QCOMPARE(settings.volume(), 0.0);
+        turnWheel(240, icon);
+        QCOMPARE(settings.volume(), 0.1);
+        // The slider that a click opens has the same icon in it.
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, icon);
+        QTest::qWait(400);
+        for (const int x : {-81, 0, 60}) {
+            const double old = settings.volume();
+            turnWheel(120, icon + QPoint(x, -53));
+            QCOMPARE(settings.volume(), old + 0.05);
+        }
+        picture("61-volume");
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, icon);
+        m_services->settings.setVolume(1.0);
+    }
+
     // Fingers move the list by exactly as much as they move themselves.
     void touchpad()
     {
@@ -478,6 +511,14 @@ private slots:
         QVERIFY(moved > 700);
         QVERIFY(turnRealWheel({400, 400}, 120, 30));
         QTRY_COMPARE(place(), from);
+
+        m_services->settings.setVolume(1.0);
+        const QQuickItem *button = find("Hlasitost 100 %");
+        QVERIFY(button);
+        QVERIFY(turnRealWheel(centre(button), -120, 4));
+        QCOMPARE(m_services->settings.volume(), 0.8);
+        QVERIFY(turnRealWheel(centre(button), 15, 32));
+        QCOMPARE(m_services->settings.volume(), 1.0);
     }
 
     // The cover moves with the bass by fractions of a pixel, and its straight edges must do the same.

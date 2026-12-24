@@ -7,12 +7,16 @@ IconButton {
 
     property real before: 0.5
 
+    function turn(steps: int) {
+        Settings.volume = Math.max(0, Math.min(1, Math.round(Settings.volume * 20 + steps) / 20));
+    }
+
     icon: Settings.volume === 0 ? "mute" : Settings.volume < 0.5 ? "volume-low" : "volume"
     tip: popup.visible ? "" : qsTr("Hlasitost %1 %").arg(Math.round(Settings.volume * 100))
     onClicked: popup.visible ? popup.close() : popup.open()
 
-    WheelHandler {
-        onWheel: event => Settings.volume = Math.max(0, Math.min(1, Math.round(Settings.volume * 20 + Math.sign(event.angleDelta.y)) / 20))
+    WheelSteps {
+        onStepped: steps => root.turn(steps)
     }
 
     Popup {
@@ -30,6 +34,9 @@ IconButton {
             border.color: Theme.line
         }
         contentItem: Item {
+            WheelSteps {
+                onStepped: steps => root.turn(steps)
+            }
             IconButton {
                 x: 8
                 anchors.verticalCenter: parent.verticalCenter
@@ -48,12 +55,10 @@ IconButton {
                 width: parent.width - 74
                 anchors.verticalCenter: parent.verticalCenter
                 value: Settings.volume
-                wheelStep: 0.05
                 onPreviewChanged: {
                     if (dragging)
                         Settings.volume = preview;
                 }
-                onStepped: delta => Settings.volume = Math.max(0, Math.min(1, Settings.volume + delta))
             }
         }
     }

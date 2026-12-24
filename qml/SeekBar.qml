@@ -82,9 +82,9 @@ Item {
             if (!cancelled)
                 root.moved(wanted);
         }
-        onWheel: wheel => {
-            if (root.wheelStep > 0)
-                root.stepped(Math.sign(wheel.angleDelta.y) * root.wheelStep);
-        }
+    }
+    WheelSteps {
+        enabled: root.wheelStep > 0
+        onStepped: steps => root.stepped(steps * root.wheelStep)
     }
 }
