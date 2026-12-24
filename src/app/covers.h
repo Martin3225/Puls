@@ -22,6 +22,10 @@ class CoverStore
 {
 public:
     explicit CoverStore(const QString &folder);
+    ~CoverStore();
+
+    // Runs the task on a thread kept for painting. The store does not go before the last one is done.
+    void paint(QRunnable *task) { m_painters.start(task); }
 
     void setFiles(const QHash<qint64, QString> &files);
     void setFile(qint64 track, const QString &file);
@@ -49,6 +53,7 @@ private:
     QMutex m_mutex;
     QHash<qint64, QString> m_files;
     QCache<QString, QImage> m_memory{48 * 1024}; // kilobytes
+    QThreadPool m_painters;
 };
 
 // image://cover/<track>/<version>/ followed by tile/<radius>, round/<radius>/<width>x<height> or
@@ -56,13 +61,14 @@ private:
 class CoverProvider : public QQuickAsyncImageProvider
 {
 public:
-    explicit CoverProvider(CoverStore &store);
-    ~CoverProvider() override;
+    explicit CoverProvider(CoverStore &store)
+        : m_store(store)
+    {
+    }
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
 
 private:
     CoverStore &m_store;
-    QThreadPool m_pool;
 };
 
 // Pictures and colours of the song being played.

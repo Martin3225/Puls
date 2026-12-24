@@ -96,6 +96,13 @@ CoverStore::CoverStore(const QString &folder)
     : m_folder(folder)
 {
     QDir().mkpath(m_folder);
+    m_painters.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 2, 1, 6));
+}
+
+CoverStore::~CoverStore()
+{
+    m_painters.clear();
+    m_painters.waitForDone();
 }
 
 void CoverStore::setFiles(const QHash<qint64, QString> &files)
@@ -315,22 +322,10 @@ private:
 
 } // namespace
 
-CoverProvider::CoverProvider(CoverStore &store)
-    : m_store(store)
-{
-    m_pool.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 2, 1, 6));
-}
-
-CoverProvider::~CoverProvider()
-{
-    m_pool.clear();
-    m_pool.waitForDone();
-}
-
 QQuickImageResponse *CoverProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
     auto *response = new CoverResponse(m_store, id, requestedSize);
-    m_pool.start(response);
+    m_store.paint(response);
     return response;
 }
 

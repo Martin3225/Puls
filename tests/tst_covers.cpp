@@ -6,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <atomic>
 #include <memory>
 
 using namespace Puls;
@@ -52,6 +53,24 @@ private slots:
         QTRY_COMPARE(thread, response->thread());
         const std::unique_ptr<QQuickTextureFactory> picture(response->textureFactory());
         QCOMPARE(picture->textureSize(), QSize(64, 36));
+    }
+
+    // Qt Quick keeps the provider when it goes in the middle of painting, so the store has to wait itself.
+    void theStoreWaitsForItsPainters()
+    {
+        const QTemporaryDir folder;
+        std::atomic<bool> started = false;
+        std::atomic<bool> done = false;
+        {
+            CoverStore store(folder.path());
+            store.paint(QRunnable::create([&] {
+                started = true;
+                QThread::msleep(50);
+                done = true;
+            }));
+            QTRY_VERIFY(started);
+        }
+        QVERIFY(done);
     }
 
     // Fast scrolling: most pictures are not wanted any more before they are painted.
