@@ -117,6 +117,7 @@ VideoItem::VideoItem(QQuickItem *parent)
         askForTime();
     });
     connect(&services().app, &App::visibleChanged, this, &VideoItem::askForTime);
+    connect(this, &QQuickItem::visibleChanged, this, &VideoItem::askForTime); // the page with it is closed
     m_timer.start();
 }
 
@@ -198,7 +199,7 @@ void VideoItem::setError(const QString &error)
 
 void VideoItem::askForTime()
 {
-    const bool visible = services().app.isVisible();
+    const bool visible = services().app.isVisible() && isVisible();
     if (visible != m_timer.isActive()) {
         visible ? m_timer.start() : m_timer.stop();
     }

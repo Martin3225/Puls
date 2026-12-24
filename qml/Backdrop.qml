@@ -9,6 +9,11 @@ Item {
     property real pulse: 0
     property real dim: 0
     property bool showSecond: false
+    // For whoever draws a part of it again.
+    readonly property alias first: surface.first
+    readonly property alias second: surface.second
+    readonly property alias blend: surface.blend
+    readonly property alias darkness: surface.darkness
     readonly property string shownBackdrop: (showSecond ? imageB : imageA).source.toString()
 
     function follow() {
@@ -44,6 +49,8 @@ Item {
     }
 
     ShaderEffect {
+        id: surface
+
         readonly property Image first: imageA
         readonly property Image second: imageB.status === Image.Ready ? imageB : imageA
         property real blend: root.showSecond ? 1 : 0
@@ -53,6 +60,8 @@ Item {
         readonly property color base: root.dim > 0 ? "#121317" : Theme.base
         readonly property size size: Qt.size(width, height)
         readonly property real radius: root.radius
+        readonly property vector4d part: Qt.vector4d(0, 0, 1, 1)
+        readonly property real fade: 0
 
         anchors.fill: parent
         blending: root.radius > 0

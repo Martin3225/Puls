@@ -7,12 +7,16 @@ Item {
     id: root
 
     required property Window window
+    required property Film film
+    readonly property alias screen: screen // where the video goes
     property var song: App.details(Player.trackId)
     property bool open: false
     property bool video: false
     property bool videoFills: false
     property bool controls: true
     readonly property bool holeShown: !video && Settings.stageStyle === 1
+
+    signal videoToggled
 
     function show(withVideo: bool) {
         video = withVideo;
@@ -53,11 +57,7 @@ Item {
 
     opacity: open ? 1 : 0
     visible: opacity > 0
-    onOpenChanged: {
-        Visualizer.detailed = open && !video;
-        if (!open)
-            video = false;
-    }
+    onOpenChanged: Visualizer.detailed = open && !video
     onVideoChanged: Visualizer.detailed = open && !video
 
     Behavior on opacity {
@@ -163,65 +163,60 @@ Item {
     }
 
     // --- video ---
-    Loader {
-        id: videoLoader
-
+    Item {
         anchors.fill: parent
-        active: root.visible && root.video
-        sourceComponent: Item {
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.corner
-                color: "black"
-                visible: root.videoFills && player.ready
-            }
-            VideoItem {
-                id: player
+        visible: root.video
 
-                readonly property real frame: root.videoFills ? 1 : 0.8
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.corner
+            color: "black"
+            visible: root.videoFills && root.film.ready
+        }
+        Item {
+            id: screen
 
-                anchors.centerIn: parent
-                width: Math.min(root.width * frame, root.height * frame * aspect)
-                height: width / aspect
-                videoId: root.song.youtubeId ?? ""
-                opacity: ready ? 1 : 0
+            readonly property real frame: root.videoFills ? 1 : 0.8
 
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 350
-                    }
-                }
-            }
-            CoverView {
-                anchors.centerIn: parent
-                width: root.width * 0.8
-                height: root.height * 0.62
-                visible: opacity > 0
-                opacity: player.ready ? 0 : 0.55
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 350
-                    }
-                }
-            }
-            Rectangle {
-                anchors.centerIn: parent
-                width: Math.min(notice.implicitWidth + 44, root.width - 60)
-                height: notice.height + 26
-                radius: 20
-                color: "#cc000000"
-                visible: !player.ready
-
-                Label {
-                    id: notice
-
+            anchors.centerIn: parent
+            width: root.width * frame
+            height: root.height * frame
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.visible && root.video
+            sourceComponent: Item {
+                CoverView {
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, root.width - 104)
-                    wrapMode: Text.Wrap
-                    horizontalAlignment: Text.AlignHCenter
-                    color: "white"
-                    text: !root.song.youtubeId ? qsTr("Tahle skladba v sobě nemá odkaz na video") : player.error || qsTr("Načítám video…")
+                    width: root.width * 0.8
+                    height: root.height * 0.62
+                    visible: opacity > 0
+                    opacity: root.film.ready ? 0 : 0.55
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 350
+                        }
+                    }
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.min(notice.implicitWidth + 44, root.width - 60)
+                    height: notice.height + 26
+                    radius: 20
+                    color: "#cc000000"
+                    visible: !root.film.ready
+
+                    Label {
+                        id: notice
+
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, root.width - 104)
+                        wrapMode: Text.Wrap
+                        horizontalAlignment: Text.AlignHCenter
+                        color: "white"
+                        text: !root.song.youtubeId ? qsTr("Tahle skladba v sobě nemá odkaz na video") : root.film.error || qsTr("Načítám video…")
+                    }
                 }
             }
         }
@@ -283,7 +278,7 @@ Item {
                 filled: true
                 checked: root.video
                 enabled: root.video || !!root.song.youtubeId
-                onClicked: root.video = !root.video
+                onClicked: root.videoToggled()
             }
             IconButton {
                 icon: "image"

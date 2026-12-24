@@ -26,6 +26,7 @@ ColumnLayout {
 
     PageHeader {
         Layout.fillWidth: true
+        Layout.preferredHeight: height
 
         TextBox {
             id: field

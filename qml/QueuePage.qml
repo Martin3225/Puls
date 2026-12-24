@@ -1,40 +1,76 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import Puls
 
 // What is going to play, exactly in this order.
-ColumnLayout {
+Item {
     id: root
 
     required property SongMenu menu
+    property int lastRow: -1
 
-    spacing: 0
-
-    function revealCurrent() {
-        if (Queue.currentIndex >= 0)
-            view.positionViewAtIndex(Math.max(0, Queue.currentIndex - 1), ListView.Beginning);
+    function sees(row: int): bool {
+        const y = view.originY + row * 62 - view.contentY;
+        return row >= 0 && y + 62 > header.shown && y < view.height;
     }
-    Component.onCompleted: Qt.callLater(revealCurrent)
+    // The song that plays goes to the top, with the one before it still in sight.
+    function placeOfCurrent(): real {
+        return view.originY + (Queue.currentIndex - 1) * 62 - header.inset;
+    }
+    function revealCurrent() {
+        if (Queue.currentIndex >= 0 && visible)
+            view.contentY = wheel.bounded(placeOfCurrent());
+    }
+    // Whenever the page is opened, not only for the first time.
+    onVisibleChanged: {
+        if (visible)
+            Qt.callLater(revealCurrent);
+    }
+    Component.onCompleted: {
+        lastRow = Queue.currentIndex;
+        Qt.callLater(revealCurrent);
+    }
 
-    PageHeader {
-        Layout.fillWidth: true
-        title: qsTr("Fronta")
-        subtitle: Queue.count === 0 ? qsTr("Prázdná") : Queue.currentIndex >= 0 ? qsTr("%1. z %2").arg(Queue.currentIndex + 1).arg(Queue.count)
-                                                                                : App.songs(Queue.count)
+    // The list goes on with the music unless somebody is just looking at another part of it.
+    Connections {
+        target: Queue
 
-        IconButton {
-            icon: "shuffle"
-            checked: Queue.shuffled
-            color: checked ? Theme.accent : Theme.text
-            tip: checked ? qsTr("Vrátit původní pořadí") : qsTr("Zamíchat zbytek")
-            onClicked: Queue.shuffled = !Queue.shuffled
+        function onCurrentIndexChanged() {
+            const followed = root.sees(root.lastRow);
+            root.lastRow = Queue.currentIndex;
+            if (root.visible && followed && !hover.hovered)
+                Qt.callLater(() => wheel.travelTo(root.placeOfCurrent()));
         }
-        IconButton {
-            icon: "trash"
-            tip: qsTr("Vyprázdnit, nechat jen to, co hraje")
-            enabled: Queue.count > 1
-            onClicked: Queue.clearOthers()
+    }
+    HoverHandler {
+        id: hover
+    }
+
+    HidingHeader {
+        id: header
+
+        flick: view
+        pinned: true
+
+        PageHeader {
+            width: parent.width
+            title: qsTr("Fronta")
+            subtitle: Queue.count === 0 ? qsTr("Prázdná") : Queue.currentIndex >= 0 ? qsTr("%1. z %2").arg(Queue.currentIndex + 1).arg(Queue.count)
+                                                                                    : App.songs(Queue.count)
+
+            IconButton {
+                icon: "shuffle"
+                checked: Queue.shuffled
+                color: checked ? Theme.accent : Theme.text
+                tip: checked ? qsTr("Vrátit původní pořadí") : qsTr("Zamíchat zbytek")
+                onClicked: Queue.shuffled = !Queue.shuffled
+            }
+            IconButton {
+                icon: "trash"
+                tip: qsTr("Vyprázdnit, nechat jen to, co hraje")
+                enabled: Queue.count > 1
+                onClicked: Queue.clearOthers()
+            }
         }
     }
     ListView {
@@ -42,8 +78,8 @@ ColumnLayout {
 
         property int draggedRow: -1
 
-        Layout.fillWidth: true
-        Layout.fillHeight: true
+        anchors.fill: parent
+        topMargin: header.inset
         bottomMargin: 12
         cacheBuffer: 600
         reuseItems: true
@@ -93,9 +129,13 @@ ColumnLayout {
                 easing.type: Easing.OutCubic
             }
         }
-        ScrollBar.vertical: SlimScroll {}
+        ScrollBar.vertical: SlimScroll {
+            inset: header.shown
+        }
 
         SmoothWheel {
+            id: wheel
+
             flick: view
             step: 150
         }
@@ -105,5 +145,14 @@ ColumnLayout {
             color: Theme.dim
             visible: Queue.count === 0
         }
+    }
+    JumpButton {
+        id: jump
+
+        flick: view
+        row: Queue.currentIndex
+        inset: header.shown
+        wanted: hover.hovered
+        onClicked: wheel.travelTo(root.placeOfCurrent())
     }
 }

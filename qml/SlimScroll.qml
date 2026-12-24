@@ -4,8 +4,11 @@ import QtQuick.Controls.Basic
 ScrollBar {
     id: root
 
+    property real inset: 0 // what covers the top of the list
+
     minimumSize: 0.06
     padding: 3
+    topPadding: 3 + inset
     policy: size < 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
     contentItem: Rectangle {
         implicitWidth: root.hovered || root.pressed ? 8 : 4

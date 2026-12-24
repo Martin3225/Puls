@@ -4,8 +4,10 @@
 #include "launch.h"
 #include "mpris.h"
 #include "services.h"
+#include "songlist.h"
 #include "tagform.h"
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QDBusConnection>
 #include <QDir>
@@ -134,6 +136,22 @@ private:
             }
         }
         return {};
+    }
+    // The list of songs, folders or whatever fills the page.
+    QQuickItem *list() const
+    {
+        for (QQuickItem *item : having("cacheBuffer", m_window->contentItem())) {
+            if (item->isVisible()) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+    void turnWheel(int angle)
+    {
+        const QPointF place(400, 400);
+        QWheelEvent event(place, m_window->mapToGlobal(place), {}, QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(m_window, &event);
     }
     // What stands in the text box that has the keyboard.
     QString typed() const
@@ -366,11 +384,89 @@ private slots:
         QTest::mouseMove(m_window, at(0.85));
         QTest::mouseRelease(m_window, Qt::LeftButton, {}, at(0.85));
         QTest::qWait(300);
-        QVERIFY(m_services->player.position() < 2.0);
+        QVERIFY(m_services->player.position() < m_services->player.duration() * 0.5); // silence at the beginning is skipped
+    }
+
+    // A wheel without a ratchet sends a stream of tiny turns. The list has to keep up with them, not
+    // to wait until they stop, and the faster the wheel spins, the farther a turn goes.
+    void freeWheel()
+    {
+        QQuickItem *view = list();
+        QVERIFY(view);
+        const auto place = [view] { return view->property("contentY").toDouble(); };
+        const double end = view->property("originY").toDouble() + view->property("contentHeight").toDouble() + view->property("bottomMargin").toDouble() - view->height();
+        const auto spin = [&](int angle, int times) {
+            QTest::qWait(700);
+            const double from = place();
+            for (int i = 0; i < times; ++i) {
+                turnWheel(angle);
+                QTest::qWait(4);
+            }
+            return place() - from;
+        };
+        const double slow = spin(-15, 60); // 7.5 turns
+        QTest::qWait(700);
+        const double whole = place();
+        qInfo("moved %.0f of %.0f while the wheel was turning, the end is at %.0f", slow, whole, end);
+        QVERIFY(slow > 0.5 * whole);
+        QVERIFY(spin(120, 60) < -0.9 * whole);
+    }
+
+    // The cover moves with the bass by fractions of a pixel, and its straight edges must do the same.
+    void coverEdges()
+    {
+        const auto song = std::ranges::find_if(m_services->library.tracks(), [](const Track &track) { return !track.missing && track.path.endsWith(".m4a"); });
+        QVERIFY(song != m_services->library.tracks().end());
+        QImage white(544, 544, QImage::Format_RGB32);
+        white.fill(Qt::white);
+        QBuffer png;
+        png.open(QIODevice::WriteOnly);
+        QVERIFY(white.save(&png, "PNG"));
+        TagChanges changes;
+        changes.cover = png.data();
+        const double id = static_cast<double>(song->id);
+        const QFuture<QString> done = m_services->library.editTags(song->id, changes);
+        QTRY_VERIFY_WITH_TIMEOUT(done.isFinished(), 10000);
+        m_services->player.playTracks({static_cast<qint64>(id)}, 0);
+        QTest::qWait(1200);
+        m_services->player.pause();
+        QTest::qWait(1500);
+        QQuickItem *cover = nullptr;
+        for (QQuickItem *item : having("shownHeight", m_window->contentItem())) {
+            cover = item->isVisible() ? item : cover;
+        }
+        QVERIFY(cover);
+        const double ratio = m_window->effectiveDevicePixelRatio();
+        const double width = cover->property("shownWidth").toDouble() * ratio;
+        QVERIFY(std::abs(width - cover->property("shownHeight").toDouble() * ratio) < 1.0);
+        const QPointF middle = cover->mapToScene({cover->width() / 2, cover->height() / 2}) * ratio;
+        double least = 1e9;
+        double most = -1e9;
+        for (int step = 0; step <= 40; ++step) {
+            cover->setProperty("pulse", step / 40.0);
+            const QImage image = m_window->grabWindow();
+            const double half = width / 2 * (1 + 0.035 * step / 40.0);
+            const int y = static_cast<int>(middle.y());
+            // How many pixels are white, the ones at the edge by their share of it.
+            double lit = 0.0;
+            const int outside = static_cast<int>(middle.x() - half) - 6;
+            const double dark = qGray(image.pixel(outside + 3, y));
+            for (int x = outside + 3; x < static_cast<int>(middle.x()); ++x) {
+                lit += std::clamp((qGray(image.pixel(x, y)) - dark) / (255.0 - dark), 0.0, 1.0);
+            }
+            const double seen = static_cast<int>(middle.x()) - lit;
+            const double wanted = middle.x() - half;
+            least = std::min(least, seen - wanted);
+            most = std::max(most, seen - wanted);
+        }
+        play();
+        qInfo("the edge is between %.2f and %.2f pixels from its place", least, most);
+        QVERIFY(most - least < 0.35);
     }
 
     void searchAndList()
     {
+        play();
         const Track *track = m_services->library.track(m_services->player.trackId());
         QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
         for (const QChar letter : foldText(track->shownTitle()).left(6)) {
@@ -392,9 +488,164 @@ private slots:
         QVERIFY(m_services->player.position() - before < 2.0);
         QVERIFY(!find("Zavřít (Esc)"));
         QTest::keyClick(m_window, Qt::Key_Escape);
-        QVERIFY(click("Zobrazit seznam"));
+        QVERIFY(click("Zobrazení a řazení"));
+        QTest::qWait(200);
+        picture("04-view-menu");
+        QVERIFY(click("Seznam"));
+        QTRY_VERIFY(!m_services->settings.grid());
         picture("04-list");
-        QVERIFY(click("Zobrazit obaly"));
+        QVERIFY(click("Zobrazení a řazení"));
+        QVERIFY(click("Obaly"));
+        QTRY_VERIFY(m_services->settings.grid());
+    }
+
+    // The search box goes away with the list and comes back on the first turn up.
+    void hidingHeader()
+    {
+        QVERIFY(click("Skladby"));
+        const auto top = [this] {
+            QQuickItem *box = find(QString("Hledat v %1 skladbách").arg(m_services->library.count()));
+            return box ? box->mapToScene({0, 0}).y() : -1.0;
+        };
+        QQuickItem *view = list();
+        QVERIFY(view);
+        view->setProperty("contentY", view->property("originY").toDouble() - view->property("topMargin").toDouble());
+        QTRY_VERIFY(top() > 56);
+        const double usual = top();
+        // The first song begins below it, not right at its edge.
+        const QQuickItem *box = find(QString("Hledat v %1 skladbách").arg(m_services->library.count()));
+        QVERIFY(view->property("topMargin").toDouble() + 56 >= usual + box->height() + 10);
+        turnWheel(-240);
+        QTRY_COMPARE(top(), -1.0);
+        QTest::qWait(500);
+        picture("18-scrolled");
+        QCOMPARE(top(), -1.0);
+        turnWheel(120);
+        QTRY_COMPARE(top(), usual);
+        QTest::qWait(400);
+        picture("19-scrolled-back");
+        turnWheel(-240);
+        QTRY_COMPARE(top(), -1.0);
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_COMPARE(top(), usual);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        turnWheel(1200);
+        QTest::qWait(700);
+        QCOMPARE(top(), usual);
+    }
+
+    // The queue opens where the music is, every time, and a button leads back to it.
+    void queueKeepsToTheSong()
+    {
+        QList<qint64> tracks;
+        for (const Track &track : m_services->library.tracks()) {
+            tracks.append(track.id);
+        }
+        QVERIFY(tracks.size() > 25);
+        m_services->player.playTracks(tracks, 2);
+        QVERIFY(click("Fronta"));
+        const auto place = [this] { // of the current row, below the top of the list
+            const QQuickItem *view = list();
+            return view->property("originY").toDouble() + m_services->queue.currentIndex() * 62 - view->property("contentY").toDouble();
+        };
+        const auto inSight = [&] { return place() > 50 && place() < 300; };
+        QTRY_VERIFY(inSight());
+        QTest::mouseMove(m_window, QPoint(900, 100));
+        m_services->player.next();
+        QTest::qWait(700);
+        QVERIFY(inSight());
+        QVERIFY(click("Skladby"));
+        m_services->player.playRow(20);
+        QVERIFY(click("Fronta"));
+        QTRY_VERIFY(inSight());
+        picture("07-queue-later");
+        QTest::mouseMove(m_window, QPoint(300, 400));
+        turnWheel(1200);
+        QTRY_VERIFY(place() > list()->height());
+        m_services->player.next(); // somebody is looking at something else
+        QTest::qWait(500);
+        QVERIFY(!inSight());
+        picture("07-queue-button");
+        QVERIFY(click("Přejít na skladbu, která hraje"));
+        QTRY_VERIFY(inSight());
+        QVERIFY(click("Skladby"));
+        QTest::qWait(300);
+        QTest::mouseMove(m_window, QPoint(300, 400));
+        list()->setProperty("contentY", list()->property("contentHeight").toDouble() - list()->height());
+        const Track *first = m_services->library.track(SongList::everything(m_services->settings.sort(), m_services->settings.ascending()).constFirst());
+        m_services->player.playTracks({first->id}, 0);
+        QVERIFY(click("Přejít na skladbu, která hraje"));
+        QTRY_VERIFY(list()->property("contentY").toDouble() < 1.0);
+    }
+
+    // The picture of the video stands where the cover was, and the stage shows the same one.
+    void videoInsteadOfTheCover()
+    {
+        QTemporaryDir offer;
+        QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=60", "-pix_fmt", "yuv420p",
+                                             "-preset", "ultrafast", offer.filePath("film.mp4")}), 0);
+        qputenv("PULS_YTDLP", QFINDTESTDATA("fake-yt-dlp").toUtf8());
+        qputenv("FAKE_VIDEOS", offer.path().toUtf8());
+        QList<qint64> songs;
+        for (const Track &track : m_services->library.tracks()) {
+            if (!track.missing && !track.youtubeId.isEmpty() && track.duration > 60'000 && songs.size() < 2) {
+                songs.append(track.id);
+                QFile file(offer.filePath(track.youtubeId + ".json"));
+                QVERIFY(file.open(QIODevice::WriteOnly) && file.write("{}") > 0);
+            }
+        }
+        QCOMPARE(songs.size(), 2);
+        const auto films = [this] {
+            QList<QQuickItem *> found;
+            for (QQuickItem *item : having("drift", m_window->contentItem())) {
+                found.append(item);
+            }
+            return found;
+        };
+        m_services->player.playTracks(songs, 0);
+        QVERIFY(click("Přehrát video (V)"));
+        QTRY_COMPARE(films().size(), 1);
+        QQuickItem *film = films().constFirst();
+        QTRY_VERIFY2_WITH_TIMEOUT(film->property("ready").toBool(), qPrintable(film->property("error").toString()), 15000);
+        QTest::qWait(500);
+        QVERIFY(!find("Zavřít (Esc)")); // no other view
+        QVERIFY(find("Vypnout video (V)"));
+        const double left = film->mapToScene({0, 0}).x();
+        QVERIFY(left > m_window->width() / 2.0);
+        const double small = film->width();
+        picture("60-video-in-place");
+        const QPoint middle = centre(film);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, middle);
+        QTRY_VERIFY(find("Zavřít (Esc)"));
+        QTest::qWait(500);
+        QCOMPARE(films(), QList{film}); // still the same, nothing has been loaded again
+        QVERIFY(film->property("ready").toBool());
+        QVERIFY(film->width() > small * 1.5);
+        picture("61-video-stage");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_COMPARE(film->width(), small);
+        QTest::qWait(500);
+        QCOMPARE(films(), QList{film});
+        m_services->player.next();
+        QTRY_VERIFY(!film->property("ready").toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(film->property("ready").toBool(), 15000);
+        m_window->resize(420, 760); // the page with the player is closed, nobody sees the video
+        QTRY_VERIFY(!film->isVisible());
+        const auto paused = [film] {
+            QVariant value;
+            QMetaObject::invokeMethod(film, "getProperty", Q_RETURN_ARG(QVariant, value), Q_ARG(QString, "pause"));
+            return value.toBool();
+        };
+        QTRY_VERIFY(paused());
+        picture("62-video-narrow");
+        m_window->resize(1180, 740);
+        QTRY_VERIFY(!paused());
+        QTest::qWait(500);
+        QTest::keyClick(m_window, Qt::Key_V);
+        QTRY_VERIFY(films().isEmpty());
+        QTest::qWait(500);
+        QVERIFY(wrongPicture().isEmpty());
+        qunsetenv("PULS_YTDLP");
     }
 
     // The disk with the music is away. The page says so until it is back.
@@ -480,6 +731,10 @@ private slots:
         QVERIFY(click("Další možnosti"));
         QTest::qWait(300);
         picture("10-menu");
+        m_services->settings.setColours(1);
+        QTest::qWait(200);
+        picture("10-menu-light");
+        m_services->settings.setColours(2);
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(300);
     }
@@ -550,6 +805,9 @@ private slots:
             qInfo("%s: at most %.0f ms apart", when, worst * 1000);
             QVERIFY(worst < 0.1);
         };
+        QVERIFY(!find("Zavřít (Esc)")); // in place of the cover
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(video));
+        QTRY_VERIFY(find("Zavřít (Esc)"));
         watch("at the start");
         picture("15-video");
         m_services->player.seek(80.0);
@@ -562,6 +820,8 @@ private slots:
         QVERIFY(std::abs(video->property("drift").toDouble() - paused) < 0.02);
         QTest::keyClick(m_window, Qt::Key_Space);
         QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(500);
+        QTest::keyClick(m_window, Qt::Key_V);
         QTest::qWait(500);
     }
 
@@ -845,6 +1105,19 @@ private slots:
         QVERIFY(click("Skladby"));
         measure("skladby, stojí", 3000, [] { });
         measure("skladby, rolování", 4000, wheel);
+        QQuickItem *view = list();
+        view->setProperty("contentY", 0);
+        QTest::qWait(300);
+        int most = 0;
+        measure("skladby, volné kolečko", 2500, [&] {
+            const double from = view->property("contentY").toDouble();
+            for (int i = 0; i < 12; ++i) {
+                turnWheel(-60);
+                QTest::qWait(4);
+            }
+            most = std::max(most, static_cast<int>(view->property("contentY").toDouble() - from));
+        });
+        qInfo("at most %d in one step, now at %.0f of %.0f", most, view->property("contentY").toDouble(), view->property("contentHeight").toDouble());
         QVERIFY(click("Statistiky"));
         measure("statistiky, rolování", 2000, wheel);
         QVERIFY(click("Skladby"));

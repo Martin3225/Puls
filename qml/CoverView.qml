@@ -110,6 +110,7 @@ Item {
             height: slot.pictureHeight
             source: slot.address
             smooth: true
+            antialiasing: true // or the edges would jump by whole pixels while the bass moves it
             retainWhileLoading: true
             visible: !slot.failed
             onStatusChanged: {

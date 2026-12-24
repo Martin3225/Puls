@@ -39,6 +39,10 @@ if "-J" in arguments:
     print(json.dumps(info))
     sys.exit(0)
 
+if "--print" in arguments:  # the address of the picture alone
+    print(json.dumps({"url": os.path.join(folder, "film.mp4")}))
+    sys.exit(0)
+
 target = option("-P")
 total = 1_000_000
 for step in range(5):

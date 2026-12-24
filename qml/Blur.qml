@@ -24,6 +24,8 @@ Item {
         readonly property color base: "#121317"
         readonly property size size: Qt.size(width, height)
         readonly property real radius: root.radius
+        readonly property vector4d part: Qt.vector4d(0, 0, 1, 1)
+        readonly property real fade: 0
 
         anchors.fill: parent
         blending: true

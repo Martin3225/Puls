@@ -11,6 +11,8 @@ Item {
     property bool grid: Settings.grid
     property bool showPlays: false
     property string emptyText: qsTr("Nic tu není")
+    property real topMargin: 4
+    property real covered: 0 // so much of the top is under the header just now
     readonly property Flickable flick: grid ? tiles.item as Flickable : rows.item as Flickable
 
     function activate(row: int, track: double) {
@@ -29,6 +31,15 @@ Item {
         }
     }
 
+    // Glides to the song that plays.
+    function findCurrent() {
+        const top = jump.place + (flick?.originY ?? 0) - (flick.height - jump.rowHeight) / 2;
+        (grid ? (tiles.item as GridView)?.wheel : (rows.item as ListView)?.wheel)?.travelTo(top);
+    }
+
+    HoverHandler {
+        id: hover
+    }
     Loader {
         id: tiles
 
@@ -38,10 +49,11 @@ Item {
             id: gridView
 
             readonly property int columns: Math.max(2, Math.round((width - 16) / 216))
+            readonly property alias wheel: tilesWheel
 
             anchors.fill: parent
             leftMargin: 8
-            topMargin: 4
+            topMargin: root.topMargin
             bottomMargin: 12
             cellWidth: Math.floor((width - 16) / columns)
             cellHeight: Math.round((cellWidth - 20) * 9 / 16) + 60
@@ -54,9 +66,13 @@ Item {
             delegate: SongTile {
                 view: root
             }
-            ScrollBar.vertical: SlimScroll {}
+            ScrollBar.vertical: SlimScroll {
+                inset: root.covered
+            }
 
             SmoothWheel {
+                id: tilesWheel
+
                 flick: gridView
                 step: gridView.cellHeight * 0.75
             }
@@ -70,8 +86,10 @@ Item {
         sourceComponent: ListView {
             id: listView
 
+            readonly property alias wheel: rowsWheel
+
             anchors.fill: parent
-            topMargin: 4
+            topMargin: root.topMargin
             bottomMargin: 12
             cacheBuffer: 800
             reuseItems: true
@@ -84,9 +102,13 @@ Item {
                 showPlays: root.showPlays
                 onActivated: root.activate(index, trackId)
             }
-            ScrollBar.vertical: SlimScroll {}
+            ScrollBar.vertical: SlimScroll {
+                inset: root.covered
+            }
 
             SmoothWheel {
+                id: rowsWheel
+
                 flick: listView
                 step: 150
             }
@@ -100,5 +122,43 @@ Item {
         text: root.emptyText
         color: Theme.dim
         visible: root.songs.count === 0
+    }
+    JumpButton {
+        id: jump
+
+        function look() {
+            row = root.songs.rowOf(Player.trackId);
+        }
+
+        flick: root.flick
+        columns: root.grid ? (tiles.item as GridView)?.columns ?? 1 : 1
+        rowHeight: root.grid ? (tiles.item as GridView)?.cellHeight ?? 1 : 62
+        inset: root.covered
+        wanted: hover.hovered
+        onClicked: root.findCurrent()
+        Component.onCompleted: look()
+    }
+    Connections {
+        target: Player
+
+        function onTrackChanged() {
+            jump.look();
+        }
+    }
+    Connections {
+        target: root.songs
+
+        function onModelReset() {
+            Qt.callLater(jump.look);
+        }
+        function onRowsInserted() {
+            Qt.callLater(jump.look);
+        }
+        function onRowsRemoved() {
+            Qt.callLater(jump.look);
+        }
+        function onRowsMoved() {
+            Qt.callLater(jump.look);
+        }
     }
 }

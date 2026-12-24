@@ -23,40 +23,24 @@ Item {
     function focusSearch() {
         if (detail.item)
             (detail.item as SongsPage).focusSearch();
-        else
+        else {
+            header.show();
             search.forceActiveFocus();
+        }
     }
 
-    ColumnLayout {
+    Item {
         anchors.fill: parent
-        spacing: 0
         visible: !root.opened
 
-        PageHeader {
-            Layout.fillWidth: true
-
-            TextBox {
-                id: search
-
-                Layout.fillWidth: true
-                icon: "search"
-                clearable: true
-                placeholderText: root.kind === GroupList.Folders ? qsTr("Hledat složku") : qsTr("Hledat interpreta")
-                Keys.onEscapePressed: {
-                    clear();
-                    root.forceActiveFocus();
-                }
-            }
-        }
         GridView {
             id: view
 
             readonly property int columns: Math.max(2, Math.round((width - 16) / 216))
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            anchors.fill: parent
             leftMargin: 8
-            topMargin: 4
+            topMargin: header.inset
             bottomMargin: 12
             cellWidth: Math.floor((width - 16) / columns)
             cellHeight: Math.round((cellWidth - 20) * 9 / 16) + 60
@@ -72,11 +56,36 @@ Item {
             delegate: GroupTile {
                 onOpened: (key, name) => root.open(key, name)
             }
-            ScrollBar.vertical: SlimScroll {}
+            ScrollBar.vertical: SlimScroll {
+                inset: header.shown
+            }
 
             SmoothWheel {
                 flick: view
                 step: view.cellHeight * 0.75
+            }
+        }
+        HidingHeader {
+            id: header
+
+            flick: view
+            pinned: search.text !== ""
+
+            PageHeader {
+                width: parent.width
+
+                TextBox {
+                    id: search
+
+                    Layout.fillWidth: true
+                    icon: "search"
+                    clearable: true
+                    placeholderText: root.kind === GroupList.Folders ? qsTr("Hledat složku") : qsTr("Hledat interpreta")
+                    Keys.onEscapePressed: {
+                        clear();
+                        root.forceActiveFocus();
+                    }
+                }
             }
         }
     }

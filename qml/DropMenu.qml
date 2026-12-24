@@ -30,6 +30,7 @@ Menu {
     }
 
     component Line: MenuSeparator {
+        height: visible ? implicitHeight : 0
         padding: 5
         contentItem: Rectangle {
             implicitHeight: 1

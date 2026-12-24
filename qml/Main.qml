@@ -7,6 +7,7 @@ Window {
     readonly property bool folded: width < 780
     readonly property bool floating: visibility === Window.Windowed && !Settings.systemFrame
     property bool playerOpen: false
+    property bool video: false // wanted in place of the cover
 
     title: player.empty ? "Puls" : player.song.title + " – " + (player.song.artist || "Puls")
     width: Settings.windowWidth
@@ -24,6 +25,19 @@ Window {
         } else {
             App.notify(qsTr("Není tu žádný odkaz ke stažení"));
         }
+    }
+
+    function toggleVideo() {
+        const on = stage.open ? !stage.video : !video;
+        if (on && !player.song.youtubeId) {
+            App.notify(qsTr("Tahle skladba v sobě nemá odkaz na video"));
+            return;
+        }
+        video = on;
+        if (stage.open)
+            stage.video = on;
+        else if (on && folded)
+            playerOpen = true;
     }
 
     onFloatingChanged: App.setShadow(floating, 12)
@@ -67,7 +81,14 @@ Window {
         property: "corner"
         value: window.floating ? 12 : 0
     }
+    Binding {
+        target: Theme
+        property: "backdrop"
+        value: backdrop
+    }
     Backdrop {
+        id: backdrop
+
         anchors.fill: parent
         radius: Theme.corner
         pulse: Settings.pulse ? Visualizer.bass : 0
@@ -131,6 +152,8 @@ Window {
             anchors.fill: parent
             window: window
             menu: songMenu
+            film: film
+            video: window.video
             folded: window.folded
             onFoldRequested: window.playerOpen = false
             onQueueRequested: {
@@ -139,6 +162,7 @@ Window {
             }
             onEditRequested: track => editor.edit(track)
             onStageRequested: video => stage.show(video)
+            onVideoToggled: window.toggleVideo()
         }
     }
     Stage {
@@ -149,6 +173,17 @@ Window {
 
         anchors.fill: parent
         window: window
+        film: film
+        onVideoToggled: window.toggleVideo()
+    }
+    Film {
+        id: film
+
+        parent: stage.open ? stage.screen : nowPlaying.screen
+        active: stage.open ? stage.video : window.video
+        videoId: player.song.youtubeId ?? ""
+        radius: !stage.open ? 18 : stage.videoFills ? Theme.corner : 22
+        raised: !stage.open
     }
 
     Recap {
@@ -179,7 +214,8 @@ Window {
         onVideoRequested: track => {
             if (track !== Player.trackId)
                 Player.playTracks([track], 0);
-            stage.show(true);
+            window.video = true;
+            window.playerOpen = window.folded;
         }
         onFolderRequested: folder => {
             window.playerOpen = false;
@@ -265,18 +301,13 @@ Window {
     }
     Shortcut {
         sequence: "V"
-        onActivated: {
-            if (!stage.open)
-                stage.show(true);
-            else
-                stage.video = !stage.video;
-        }
+        onActivated: window.toggleVideo()
     }
     Shortcut {
         sequence: "F11"
         onActivated: {
             if (!stage.open)
-                stage.show(false);
+                stage.show(window.video && !!player.song.youtubeId);
             stage.toggleFullScreen();
         }
     }

@@ -12,7 +12,7 @@ RowLayout {
 
     signal back
 
-    height: 56
+    height: 54
     spacing: 8
 
     IconButton {

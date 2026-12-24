@@ -20,6 +20,7 @@ Item {
     signal renewRequested
 
     function focusSearch() {
+        header.show();
         search.forceActiveFocus();
         search.selectAll();
     }
@@ -35,12 +36,25 @@ Item {
         ascending: Settings.ascending
     }
 
-    ColumnLayout {
+    SongsView {
+        id: view
+
         anchors.fill: parent
-        spacing: 0
+        songs: songs
+        menu: root.menu
+        topMargin: header.inset
+        covered: header.shown
+        showPlays: Settings.sort === SongList.ByPlays
+        emptyText: root.emptyText
+    }
+    HidingHeader {
+        id: header
+
+        flick: view.flick
+        pinned: search.text !== "" || viewMenu.visible
 
         PageHeader {
-            Layout.fillWidth: true
+            width: parent.width
             title: root.heading
             subtitle: root.heading ? App.songs(songs.count) + "  ·  " + App.longTime(songs.totalSeconds) : ""
             canGoBack: root.heading
@@ -79,18 +93,32 @@ Item {
                 }
             }
             IconButton {
-                id: sortButton
+                id: viewButton
 
                 icon: "sort"
-                tip: qsTr("Řazení")
-                visible: root.sortable
-                onClicked: sortMenu.popup(sortButton, 0, height + 4)
+                tip: qsTr("Zobrazení a řazení")
+                onClicked: viewMenu.popup(viewButton, 0, height + 4)
 
                 DropMenu {
-                    id: sortMenu
+                    id: viewMenu
 
+                    MenuEntry {
+                        text: qsTr("Obaly")
+                        iconName: "grid"
+                        chosen: Settings.grid
+                        onTriggered: Settings.grid = true
+                    }
+                    MenuEntry {
+                        text: qsTr("Seznam")
+                        iconName: "list"
+                        chosen: !Settings.grid
+                        onTriggered: Settings.grid = false
+                    }
+                    DropMenu.Line {
+                        visible: root.sortable
+                    }
                     Repeater {
-                        model: [qsTr("Datum souboru"), qsTr("Název"), qsTr("Interpret"), qsTr("Délka"), qsTr("Počet přehrání"),
+                        model: !root.sortable ? [] : [qsTr("Datum souboru"), qsTr("Název"), qsTr("Interpret"), qsTr("Délka"), qsTr("Počet přehrání"),
                             qsTr("Naposledy přehrané"), qsTr("Hodnocení")]
 
                         MenuEntry {
@@ -98,33 +126,29 @@ Item {
                             required property string modelData
 
                             text: modelData
-                            iconName: Settings.sort === index ? "check" : ""
+                            chosen: Settings.sort === index
                             onTriggered: {
                                 Settings.ascending = index === SongList.ByTitle || index === SongList.ByArtist;
                                 Settings.sort = index;
                             }
                         }
                     }
-                    DropMenu.Line {}
+                    DropMenu.Line {
+                        visible: root.sortable
+                    }
                     MenuEntry {
+                        visible: root.sortable
                         text: qsTr("Obrátit pořadí")
                         iconName: Settings.ascending ? "up" : "down"
                         onTriggered: Settings.ascending = !Settings.ascending
                     }
                 }
             }
-            IconButton {
-                icon: Settings.grid ? "list" : "grid"
-                tip: Settings.grid ? qsTr("Zobrazit seznam") : qsTr("Zobrazit obaly")
-                onClicked: Settings.grid = !Settings.grid
-            }
         }
         Rectangle {
-            Layout.fillWidth: true
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
-            Layout.topMargin: 8
-            implicitHeight: trouble.height + 28
+            x: 18
+            width: parent.width - 36
+            height: trouble.height + 28
             radius: 16
             color: Theme.card
             visible: Library.trouble && !Library.scanning
@@ -138,16 +162,6 @@ Item {
                 wrapMode: Text.Wrap
                 text: Library.trouble
             }
-        }
-        SongsView {
-            id: view
-
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            songs: songs
-            menu: root.menu
-            showPlays: Settings.sort === SongList.ByPlays
-            emptyText: root.emptyText
         }
     }
 }

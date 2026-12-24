@@ -7,6 +7,7 @@ MenuItem {
     property string iconName
     property string hint
     property bool danger: false
+    property bool chosen: false
 
     implicitWidth: 270
     implicitHeight: visible ? 36 : 0
@@ -29,6 +30,14 @@ MenuItem {
             font: root.font
             color: root.danger ? Theme.danger : Theme.text
             opacity: root.enabled ? 1 : 0.4
+        }
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            name: "check"
+            size: 16
+            color: Theme.accent
+            visible: root.chosen
         }
         Label {
             id: hintLabel

@@ -8,7 +8,10 @@ Item {
 
     required property Window window
     required property SongMenu menu
+    required property Film film
     property bool folded: false
+    property bool video: false // wanted instead of the cover
+    readonly property alias screen: screen // where it goes
     property var song: App.details(Player.trackId)
     property real position: 0
     readonly property bool empty: Player.trackId === 0
@@ -17,6 +20,7 @@ Item {
     signal queueRequested
     signal editRequested(double track)
     signal stageRequested(bool video)
+    signal videoToggled
 
     function refresh() {
         song = App.details(Player.trackId);
@@ -80,15 +84,72 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width
                 height: Math.min(parent.height - 8, parent.width)
-                pulse: Settings.pulse ? Visualizer.bass : 0
+                pulse: Settings.pulse && !covered ? Visualizer.bass : 0
+                opacity: covered ? 0 : 1
+                visible: opacity > 0
+
+                readonly property bool covered: root.film.ready && root.film.parent === screen
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 350
+                    }
+                }
+            }
+            Item {
+                id: screen
+
+                anchors.fill: cover
             }
             MouseArea {
                 anchors.centerIn: parent
-                width: cover.shownWidth
-                height: cover.shownHeight
+                width: cover.covered ? root.film.width : cover.shownWidth
+                height: cover.covered ? root.film.height : cover.shownHeight
                 cursorShape: Qt.PointingHandCursor
                 enabled: !root.empty
-                onClicked: root.stageRequested(false)
+                onClicked: root.stageRequested(root.video && !!root.song.youtubeId)
+            }
+            Rectangle {
+                id: notice
+
+                property bool over: false // nobody needs to read for minutes that there is no video
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent.height + cover.shownHeight) / 2 - height - 14
+                width: Math.min(noticeText.implicitWidth + 32, cover.shownWidth - 20)
+                height: noticeText.height + 16
+                radius: Math.min(16, height / 2)
+                color: "#cc000000"
+                opacity: root.video && root.song.youtubeId && !root.film.ready && !over ? 1 : 0
+                visible: opacity > 0
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.normal
+                    }
+                }
+                Timer {
+                    interval: 6000
+                    running: root.video && root.film.error
+                    onTriggered: notice.over = true
+                }
+                Connections {
+                    target: root.film
+                    function onErrorChanged() {
+                        notice.over = false;
+                    }
+                }
+                Label {
+                    id: noticeText
+
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, cover.shownWidth - 52)
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    color: "white"
+                    font.pixelSize: 13
+                    text: root.film.error || qsTr("Načítám video…")
+                }
             }
         }
 
@@ -125,9 +186,11 @@ Item {
             }
             IconButton {
                 icon: "video"
-                enabled: !!root.song.youtubeId
-                tip: qsTr("Přehrát video (V)")
-                onClicked: root.stageRequested(true)
+                enabled: root.video || !!root.song.youtubeId
+                checked: root.video
+                color: root.video ? Theme.accent : Theme.text
+                tip: root.video ? qsTr("Vypnout video (V)") : qsTr("Přehrát video (V)")
+                onClicked: root.videoToggled()
             }
             IconButton {
                 icon: "wave"
