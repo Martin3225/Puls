@@ -1,85 +1,92 @@
+<div align="center">
+
+<img src="data/puls.svg" width="96" alt="">
+
 # Puls
 
-Přehrávač hudby pro Linux: klidný vzhled ve stylu Gapless, prolínání skladeb, vizualizace, statistiky s ročním přehledem, mixy, video k písničkám, stahování z YouTube a synchronizace s telefonem.
+**A calm, fast music player for Linux that moves with your music.**
 
-## Instalace
+C++20 · Qt 6 / QML · PipeWire · FFmpeg · GLSL
 
-```bash
-scripts/install.sh
+<img src="docs/images/main.webp" width="860" alt="The library as a grid of covers with the playing song next to it">
+
+</div>
+
+The window takes its colours from the cover and pulses with the bass. Press <kbd>F</kbd> and the music takes over:
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/aura.webp" alt="Animation: the spectrum grows out of the edges of the cover"></td>
+<td width="50%"><img src="docs/images/hole.webp" alt="Animation: a black hole whose disc is lit by the spectrum"></td>
+</tr>
+<tr>
+<td align="center">The spectrum around the cover</td>
+<td align="center">A black hole lit by the music</td>
+</tr>
+</table>
+
+## What it does
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/statistics.webp" alt="Statistics of a year with a chart of months"></td>
+<td width="50%"><img src="docs/images/recap.webp" alt="First card of the yearly recap"></td>
+</tr>
+<tr>
+<td><b>Statistics.</b> What you play, how much and when.</td>
+<td><b>Yearly recap.</b> Your year in music, kept on your computer.</td>
+</tr>
+<tr>
+<td><img src="docs/images/mixes.webp" alt="Mixes by chance, mood and habit"></td>
+<td><img src="docs/images/equalizer.webp" alt="Equalizer with its real curve and effects"></td>
+</tr>
+<tr>
+<td><b>Mixes.</b> By mood, by habit, by your own rules or by pure chance.</td>
+<td><b>Equalizer and effects.</b> The loudness stays the same, so you hear the difference and not the volume.</td>
+</tr>
+</table>
+
+- **Crossfade** of up to 12 seconds, or gapless to the sample
+- **Phone sync** both ways over KDE Connect, which deletes nothing without asking
+- **Videos** in place of the cover, for songs that link to one
+- **Downloads** from a pasted link, with the cover and tags filled in
+- **Tag editor** that never changes the date of a file
+
+## Under the hood
+
+```mermaid
+flowchart LR
+    file["Music file"] --> ffmpeg["FFmpeg<br>decoding thread"]
+    ffmpeg --> ring["Lock-free<br>ring buffer"]
+    ring --> mixer["Mixer<br>crossfade"]
+    mixer --> effects["Equalizer,<br>effects, limiter"]
+    effects --> pipewire[PipeWire]
+    effects -.-> fft[FFT] -.-> shaders["GLSL shaders"]
 ```
 
-Sestaví přehrávač a nainstaluje ho jen pro tebe do `~/.local`. Odebrat jde příkazem `scripts/install.sh --remove`, statistiky a nastavení přitom zůstanou.
+- **Nothing is drawn when nobody looks.** With the window hidden or the music paused, the visualisation stops completely.
+- **Your files are safe.** Tags are written to a copy, which replaces the song only after its sound proves identical.
+- **It is tested like it is used.** Besides unit tests, one test drives the real window with a mouse and a keyboard on a hidden screen.
 
-Ke stahování a videu je potřeba `yt-dlp` a `deno`, k synchronizaci `rsync` a KDE Connect:
+## Install
 
-```bash
-sudo pacman -S --needed yt-dlp deno rsync kdeconnect
-```
-
-## Co umí
-
-- **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
-- **Soubory odjinud:** hudbu jde otevřít ze správce souborů (Otevřít v…), přetáhnout do okna nebo předat příkazem `puls soubor`, i celou složku. Zahraje se hned a fronta pokračuje po ní. Co není ve složce s hudbou, to se nikam nezapisuje: ani do knihovny, ani do statistik.
-- **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou vedle hlasitosti nebo v nastavení. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
-- **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se ukáže po Ctrl+F a zavře klávesou Esc. Řazení a přepnutí na seznam nebo obaly je v nabídce vpravo od záložek.
-- **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
-- **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
-- **Statistiky:** počítají se od prvního spuštění. Jako přehrání platí aspoň polovina skladby nebo čtyři minuty.
-- **Mixy:** čistá náhoda, podle nálady, podle poslechu a vlastní pravidla.
-- **Telefon:** obousměrná synchronizace přes KDE Connect a rsync. Nejdřív ukáže, co se bude dít, a nic nemaže, dokud si to nevybereš a nepotvrdíš. Když se skladba změnila na obou stranách, zeptá se, která verze platí. Když má každá strana skladby v jiných složkách, vybereš, čí uspořádání je správné, a druhá strana se srovná podle něj. Co je jen na jedné straně, jde místo zkopírování smazat. Každou volbu jde udělat pro všechny skladby naráz, nebo kliknutím jen pro jednu.
-
-## Zásady, které hlídají testy
-
-- Úprava metadat, stahování ani synchronizace nemění čas změny existujících souborů.
-- Přehrávač soubory sám nepřejmenovává ani nepřesouvá. Jen synchronizace zopakuje na druhé straně přesun, který uděláš ty.
-- Metadata se zapisují do kopie. Ta nahradí původní soubor, až když se ověří, že je v ní zvuk do posledního bajtu stejný.
-- Co synchronizace v počítači nahradí nebo na tvoje přání smaže, to jde do koše. Telefon koš nemá, proto se před mazáním v něm vždycky ptá.
-- S vypnutým ekvalizérem a efekty se na zvuku nemění ani bit. Se zapnutými nic nelupne a výstup nikdy nepřekročí plný rozsah.
-- Když okno není vidět nebo hudba nehraje, nic se nekreslí a nepočítá. V KDE to platí i pro okno schované pod jiným, třeba pod hrou přes celou obrazovku; přehrávač k tomu ale musí být nainstalovaný.
-
-## Klávesy
-
-| Klávesa | Co udělá |
-| --- | --- |
-| Mezerník | přehrát, pozastavit |
-| Ctrl+→, Ctrl+← | další, předchozí skladba |
-| →, ← | posun o 5 s |
-| Ctrl+Shift+C | zkopírovat odkaz na YouTube |
-| Ctrl+V | stáhnout odkaz ze schránky |
-| Ctrl+E | upravit metadata |
-| Ctrl+F | hledat |
-| Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
-| E | ekvalizér a efekty |
-| F, V, F11 | vizualizace, video, celá obrazovka |
-| Esc | zpět |
-| Ctrl+, | nastavení |
-| Ctrl+Q | ukončit |
-
-## Kde co je
-
-| Místo | Obsah |
-| --- | --- |
-| `~/.config/puls/puls.conf` | nastavení |
-| `~/.local/share/puls/puls.db` | statistiky, hodnocení, nálady, mixy (SQLite) |
-| `~/.cache/puls` | zmenšené obaly, dá se kdykoliv smazat |
-
-## Pro vývoj
-
-C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Video kreslí libmpv, metadata čte a zapisuje TagLib.
-
-| Složka | Obsah |
-| --- | --- |
-| `src/audio` | dekódování, prolínání, výstup |
-| `src/dsp` | ekvalizér, efekty, hlasitost, tempo, spektrum |
-| `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
-| `src/app` | propojení s oknem a s ostatními programy |
-| `qml`, `shaders` | vzhled |
-| `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce, s knihovnou `libei` i skutečnou myší |
+Developed on Arch Linux with KDE Plasma. It needs Qt 6.8 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
 
 ```bash
-cmake -B build -G Ninja
-cmake --build build
-ctest --test-dir build
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-shadertools qt6-svg mpvqt kwindowsystem kdbusaddons kwayland ffmpeg pipewire taglib sqlite
+git clone https://github.com/Martin3225/Puls.git && Puls/scripts/install.sh
 ```
 
-Proměnná `PULS_HOME=/nějaká/složka` spustí přehrávač s odděleným profilem a `PULS_AUDIO_OUTPUT=null` bez zvuku.
+The script installs only for you, into `~/.local`. Downloads and videos also need `yt-dlp` and `deno`, phone sync needs `rsync` and KDE Connect.
+
+The interface is in Czech for now, and so is the [detailed manual](docs/navod.md) with all the shortcuts.
+
+## How it was made
+
+This is a hobby project built with AI. I decided what the player should do and how it should behave, and Claude Code wrote most of the code. It is inspired by the look of [Gapless](https://gitlab.gnome.org/neithern/g4music) and the features of [Namida](https://github.com/namidaco/namida), but shares no code with them.
+
+The songs, artists and covers in the pictures are made up.
+
+## License
+
+[MIT](LICENSE). Two effects follow the work of others, see [third-party work](docs/third-party.md).

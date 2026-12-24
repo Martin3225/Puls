@@ -1,0 +1,85 @@
+# Puls: podrobný návod
+
+Co přesně Puls dělá, klávesy a pokyny pro vývoj. Stručné představení s obrázky je v [README](../README.md).
+
+## Instalace
+
+```bash
+scripts/install.sh
+```
+
+Sestaví přehrávač a nainstaluje ho jen pro tebe do `~/.local`. Odebrat jde příkazem `scripts/install.sh --remove`, statistiky a nastavení přitom zůstanou.
+
+Ke stahování a videu je potřeba `yt-dlp` a `deno`, k synchronizaci `rsync` a KDE Connect:
+
+```bash
+sudo pacman -S --needed yt-dlp deno rsync kdeconnect
+```
+
+## Co umí
+
+- **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
+- **Soubory odjinud:** hudbu jde otevřít ze správce souborů (Otevřít v…), přetáhnout do okna nebo předat příkazem `puls soubor`, i celou složku. Zahraje se hned a fronta pokračuje po ní. Co není ve složce s hudbou, to se nikam nezapisuje: ani do knihovny, ani do statistik.
+- **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou vedle hlasitosti nebo v nastavení. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
+- **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se ukáže po Ctrl+F a zavře klávesou Esc. Řazení a přepnutí na seznam nebo obaly je v nabídce vpravo od záložek.
+- **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
+- **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
+- **Statistiky:** počítají se od prvního spuštění. Jako přehrání platí aspoň polovina skladby nebo čtyři minuty.
+- **Mixy:** čistá náhoda, podle nálady, podle poslechu a vlastní pravidla.
+- **Telefon:** obousměrná synchronizace přes KDE Connect a rsync. Nejdřív ukáže, co se bude dít, a nic nemaže, dokud si to nevybereš a nepotvrdíš. Když se skladba změnila na obou stranách, zeptá se, která verze platí. Když má každá strana skladby v jiných složkách, vybereš, čí uspořádání je správné, a druhá strana se srovná podle něj. Co je jen na jedné straně, jde místo zkopírování smazat. Každou volbu jde udělat pro všechny skladby naráz, nebo kliknutím jen pro jednu. Hudba může být ve vnitřním úložišti i na paměťové kartě. Složka se jmenuje podle té v počítači (`Music/Hudba`), dokud nezadáš jinou, a když v telefonu chybí, Puls ji na požádání vytvoří.
+
+## Zásady, které hlídají testy
+
+- Úprava metadat, stahování ani synchronizace nemění čas změny existujících souborů.
+- Přehrávač soubory sám nepřejmenovává ani nepřesouvá. Jen synchronizace zopakuje na druhé straně přesun, který uděláš ty.
+- Metadata se zapisují do kopie. Ta nahradí původní soubor, až když se ověří, že je v ní zvuk do posledního bajtu stejný.
+- Co synchronizace v počítači nahradí nebo na tvoje přání smaže, to jde do koše. Telefon koš nemá, proto se před mazáním v něm vždycky ptá.
+- S vypnutým ekvalizérem a efekty se na zvuku nemění ani bit. Se zapnutými nic nelupne a výstup nikdy nepřekročí plný rozsah.
+- Když okno není vidět nebo hudba nehraje, nic se nekreslí a nepočítá. V KDE to platí i pro okno schované pod jiným, třeba pod hrou přes celou obrazovku; přehrávač k tomu ale musí být nainstalovaný.
+
+## Klávesy
+
+| Klávesa | Co udělá |
+| --- | --- |
+| Mezerník | přehrát, pozastavit |
+| Ctrl+→, Ctrl+← | další, předchozí skladba |
+| →, ← | posun o 5 s |
+| Ctrl+Shift+C | zkopírovat odkaz na YouTube |
+| Ctrl+V | stáhnout odkaz ze schránky |
+| Ctrl+E | upravit metadata |
+| Ctrl+F | hledat |
+| Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
+| E | ekvalizér a efekty |
+| F, V, F11 | vizualizace, video, celá obrazovka |
+| Esc | zpět |
+| Ctrl+, | nastavení |
+| Ctrl+Q | ukončit |
+
+## Kde co je
+
+| Místo | Obsah |
+| --- | --- |
+| `~/.config/puls/puls.conf` | nastavení |
+| `~/.local/share/puls/puls.db` | statistiky, hodnocení, nálady, mixy (SQLite) |
+| `~/.cache/puls` | zmenšené obaly, dá se kdykoliv smazat |
+
+## Pro vývoj
+
+C++20 a Qt 6/QML. Zvuk jde vlastní cestou: FFmpeg → mixér → PipeWire. Video kreslí libmpv, metadata čte a zapisuje TagLib.
+
+| Složka | Obsah |
+| --- | --- |
+| `src/audio` | dekódování, prolínání, výstup |
+| `src/dsp` | ekvalizér, efekty, hlasitost, tempo, spektrum |
+| `src/core` | databáze, knihovna, metadata, fronta, mixy, statistiky, porovnání s telefonem |
+| `src/app` | propojení s oknem a s ostatními programy |
+| `qml`, `shaders` | vzhled |
+| `tests` | testy; `scripts/ui-test.sh <složka s hudbou>` ovládá skutečné okno na skryté obrazovce, s knihovnou `libei` i skutečnou myší |
+
+```bash
+cmake -B build -G Ninja
+cmake --build build
+ctest --test-dir build
+```
+
+Proměnná `PULS_HOME=/nějaká/složka` spustí přehrávač s odděleným profilem a `PULS_AUDIO_OUTPUT=null` bez zvuku.
