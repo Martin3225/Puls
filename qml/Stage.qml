@@ -89,7 +89,7 @@ Item {
     Backdrop {
         anchors.fill: parent
         radius: Theme.corner
-        pulse: root.video ? 0 : Visualizer.bass
+        pulse: root.video || Settings.stillBackdrop ? 0 : Visualizer.bass
         dim: 0.45
         visible: !root.holeShown
     }

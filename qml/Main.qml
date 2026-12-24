@@ -91,7 +91,7 @@ Window {
 
         anchors.fill: parent
         radius: Theme.corner
-        pulse: Settings.pulse ? Visualizer.bass : 0
+        pulse: Settings.pulse && !Settings.stillBackdrop ? Visualizer.bass : 0
         visible: !stage.covers
     }
 

@@ -127,6 +127,18 @@ ScrollPage {
             }
         }
         SettingRow {
+            title: qsTr("Statické pozadí")
+            note: qsTr("Pozadí se do hudby nehýbe, pulzuje jen obal")
+
+            Toggle {
+                name: qsTr("Statické pozadí")
+                anchors.verticalCenter: parent.verticalCenter
+                enabled: Settings.pulse
+                checked: Settings.stillBackdrop || !Settings.pulse
+                onToggled: checked => Settings.stillBackdrop = checked
+            }
+        }
+        SettingRow {
             title: qsTr("Záhlaví okna od systému")
             note: qsTr("Místo vlastních tlačítek použije rámeček podle motivu Plasmy")
 

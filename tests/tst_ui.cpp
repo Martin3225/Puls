@@ -848,6 +848,54 @@ private slots:
         QTest::qWait(300);
     }
 
+    void stillBackdrop()
+    {
+        play();
+        m_services->player.seek(m_services->player.duration() * 0.4);
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->visualizer.bass() > 0.05, 5000);
+        QVERIFY(click("Nastavení"));
+        QTest::qWait(1000); // the backdrop of the last song is gone by then
+        const auto toggle = [this] { return find("Statické pozadí", {"name"}, m_window->contentItem()); };
+        QVERIFY(toggle());
+        QQuickItem *page = toggle();
+        while (page && !page->property("contentY").isValid()) {
+            page = page->parentItem();
+        }
+        QVERIFY(page);
+        page->setProperty("contentY", toggle()->mapToItem(page, QPointF()).y() - 200);
+        // How many colours a place with nothing but the backdrop goes through.
+        const auto colours = [this] {
+            QSet<QRgb> seen;
+            for (int i = 0; i < 20; ++i) {
+                QTest::qWait(30);
+                const QImage image = m_window->grabWindow();
+                seen.insert(image.pixel(6, image.height() / 2));
+            }
+            return seen.size();
+        };
+        const auto strongest = [this] {
+            double pulse = 0.0;
+            for (int i = 0; i < 60; ++i) {
+                QTest::qWait(16);
+                for (const QQuickItem *cover : having("shownHeight", m_window->contentItem())) {
+                    pulse = std::max(pulse, cover->property("pulse").toDouble());
+                }
+            }
+            return pulse;
+        };
+        QVERIFY(colours() > 1);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
+        QVERIFY(m_services->settings.stillBackdrop());
+        QTest::qWait(100);
+        QCOMPARE(colours(), 1);
+        QVERIFY(strongest() > 0.05); // the cover goes on
+        picture("62-still-backdrop");
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
+        QVERIFY(!m_services->settings.stillBackdrop());
+        QVERIFY(colours() > 1);
+        page->setProperty("contentY", 0);
+    }
+
     void stage()
     {
         play();
