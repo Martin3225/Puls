@@ -4,6 +4,7 @@
 #include "dsp/effects.h"
 
 #include <array>
+#include <deque>
 #include <utility>
 
 namespace Puls
@@ -71,7 +72,7 @@ public:
     void pause();
     void resume();
     void stop(int fadeOutFrames);
-    bool nextEvent(Event &event) { return m_events.pop(event); }
+    bool nextEvent(Event &event);
     // Runs queued commands while the output is not calling render().
     void pump();
 
@@ -120,6 +121,8 @@ private:
 
     static constexpr int kVoices = 8;
 
+    void send(const Command &command);
+    void passOn();
     void drainCommands();
     void execute(const Command &command);
     void switchToPending();
@@ -135,6 +138,7 @@ private:
     bool isEmpty() const;
     void post(EventType type, const Deck *deck);
 
+    std::deque<Command> m_waiting; // control thread only: what the queue has had no room for yet
     MessageQueue<Command, 256> m_commands;
     MessageQueue<Event, 1024> m_events;
     std::atomic<float> m_volumeTarget{1.0F};

@@ -102,7 +102,7 @@ Item {
         width: parent.width
         height: root.shown
         clip: root.gone > 0
-        visible: height > 0
+        visible: root.gone === 0 || root.gone < root.full // an empty one too, hidden it could not grow
 
         MouseArea {
             anchors.fill: parent // the songs underneath are not to be clicked

@@ -578,6 +578,22 @@ private slots:
         QVERIFY(!rig.active);
     }
 
+    // Commands may come much faster than the sound card asks for sound, and none of them gets lost.
+    void commandsOutrunTheSound()
+    {
+        Rig rig;
+        rig.library.frames = {{1, 60 * kSampleRate}, {2, 60 * kSampleRate}};
+        rig.engine.play(Rig::request(1, 1));
+        for (std::uint64_t playback = 2; playback < 602; ++playback) {
+            rig.engine.setNext(Rig::request(playback, 1));
+        }
+        rig.engine.play(Rig::request(602, 2));
+        rig.run(kSampleRate);
+        QCOMPARE(rig.engine.currentPlayback(), std::uint64_t(602));
+        QCOMPARE(rig.engine.liveDecks(), std::size_t(1));
+        QCOMPARE(rig.recorder.started.back().first, std::uint64_t(602));
+    }
+
     // The same rig on real threads, with the control side doing random things. Run under the
     // thread sanitizer it also proves the lock-free parts.
     void randomAbuseOnRealThreads()

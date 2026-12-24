@@ -433,26 +433,30 @@ private slots:
     // to wait until they stop, and the faster the wheel spins, the farther a turn goes.
     void freeWheel()
     {
+        QTest::qWait(700);
         QQuickItem *view = list();
         QVERIFY(view);
         const auto place = [view] { return view->property("contentY").toDouble(); };
-        const double end = view->property("originY").toDouble() + view->property("contentHeight").toDouble() + view->property("bottomMargin").toDouble() - view->height();
+        const double top = place();
+        double during = 0.0; // how far the list got while the wheel was still turning
         const auto spin = [&](int angle, int times) {
-            QTest::qWait(700);
-            const double from = place();
             for (int i = 0; i < times; ++i) {
                 turnWheel(angle);
                 QTest::qWait(4);
             }
-            return place() - from;
+            during = place() - top;
+            QTest::qWait(700);
+            return place() - top;
         };
         const double slow = spin(-15, 60); // 7.5 turns
-        QTest::qWait(700);
-        const double whole = place();
-        qInfo("moved %.0f of %.0f while the wheel was turning, the end is at %.0f", slow, whole, end);
-        QVERIFY(whole > 900);
-        QVERIFY(slow > 0.5 * whole);
-        QVERIFY(spin(120, 60) < -0.9 * whole);
+        qInfo("moved by %.0f of %.0f while the wheel was turning", during, slow);
+        QVERIFY(slow > 900);
+        QVERIFY(during > 0.5 * slow);
+        QCOMPARE(spin(60, 60), 0.0);
+        // However fast it spins, a turn is always worth the same.
+        const double fast = spin(-60, 15);
+        QVERIFY2(std::abs(fast - slow) < 2.0, qPrintable(QString("%1 and %2").arg(slow).arg(fast)));
+        QCOMPARE(spin(120, 60), 0.0);
     }
 
     void volumeWheel()
@@ -705,39 +709,86 @@ private slots:
         QTRY_VERIFY(m_services->settings.grid());
     }
 
-    // The search box goes away with the list and comes back on the first turn up.
-    void hidingHeader()
+    // The box for searching is there only when somebody asks for it.
+    void searchOnRequest()
     {
-        QVERIFY(click("Skladby"));
-        const auto top = [this] {
-            QQuickItem *box = find(QString("Hledat v %1 skladbách").arg(m_services->library.count()));
-            return box ? box->mapToScene({0, 0}).y() : -1.0;
+        const auto box = [this](const QString &name) {
+            const QQuickItem *item = find(name);
+            return item ? item->mapToScene({0, 0}).y() : -1.0;
         };
+        const auto top = [&] { return box(QString("Hledat v %1 skladbách").arg(m_services->library.count())); };
+        QVERIFY(click("Skladby"));
         QQuickItem *view = list();
         QVERIFY(view);
-        view->setProperty("contentY", view->property("originY").toDouble() - view->property("topMargin").toDouble());
-        QTRY_VERIFY(top() > 56);
-        const double usual = top();
-        // The first song begins below it, not right at its edge.
-        const QQuickItem *box = find(QString("Hledat v %1 skladbách").arg(m_services->library.count()));
-        QVERIFY(view->property("topMargin").toDouble() + 56 >= usual + box->height() + 10);
-        turnWheel(-240);
-        QTRY_COMPARE(top(), -1.0);
-        QTest::qWait(500);
-        picture("18-scrolled");
-        QCOMPARE(top(), -1.0);
-        turnWheel(120);
-        QTRY_COMPARE(top(), usual);
-        QTest::qWait(400);
-        picture("19-scrolled-back");
-        turnWheel(-240);
-        QTRY_COMPARE(top(), -1.0);
-        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
-        QTRY_COMPARE(top(), usual);
-        QTest::keyClick(m_window, Qt::Key_Escape);
-        turnWheel(1200);
+        const auto place = [view] { return view->property("contentY").toDouble() - view->property("originY").toDouble(); };
+        turnWheel(2400);
         QTest::qWait(700);
-        QCOMPARE(top(), usual);
+        QCOMPARE(top(), -1.0);
+        QVERIFY(place() > -10.0); // the songs begin right under the tabs
+        picture("18-no-search");
+        for (const int angle : {-480, 240, 240}) {
+            turnWheel(angle);
+            QTest::qWait(500);
+            QCOMPARE(top(), -1.0);
+        }
+        // At the beginning of the list the songs make room for it.
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(top() >= 56 && place() < -50.0);
+        QTest::qWait(300);
+        picture("19-search");
+        QTest::keyClick(m_window, 'a');
+        QCOMPARE(typed(), QString("a"));
+        turnWheel(-480);
+        QTest::qWait(800);
+        QCOMPARE(typed(), QString("a")); // what limits the list stays in sight
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(400);
+        QCOMPARE(top(), -1.0);
+        QCOMPARE(typed(), QString());
+        QVERIFY(place() > -10.0);
+        // Over the middle of the list it lies on the songs, which do not move.
+        turnWheel(-480);
+        QTest::qWait(700);
+        const double before = place();
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(top() >= 56);
+        QCOMPARE(place(), before);
+        QTest::qWait(700);
+        turnWheel(-240);
+        QTRY_COMPARE(top(), -1.0); // empty, so it is in the way
+        turnWheel(240);
+        QTest::qWait(500);
+        QCOMPARE(top(), -1.0);
+        turnWheel(2400);
+        // A mix keeps its heading, which comes back as one scrolls up; the box is below it.
+        QVERIFY(click("Mixy"));
+        QVERIFY(click("Čistá náhoda"));
+        QTRY_VERIFY(box("Zpět") >= 56);
+        QTest::qWait(400);
+        const double heading = box("Zpět");
+        QCOMPARE(box("Hledat"), -1.0);
+        turnWheel(-480);
+        QTRY_COMPARE(box("Zpět"), -1.0);
+        turnWheel(120);
+        QTRY_COMPARE(box("Zpět"), heading);
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(box("Hledat") > heading + 30);
+        QTest::qWait(300);
+        picture("19-search-mix");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_COMPARE(box("Hledat"), -1.0);
+        QVERIFY(click("Zpět"));
+        // Folders have a box of their own.
+        QVERIFY(click("Složky"));
+        QTest::qWait(300);
+        QCOMPARE(box("Hledat složku"), -1.0);
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(box("Hledat složku") >= 56);
+        QVERIFY(click("Skladby"));
+        QVERIFY(click("Složky"));
+        QTest::qWait(300);
+        QCOMPARE(box("Hledat složku"), -1.0); // left empty, so it is closed
+        QVERIFY(click("Skladby"));
     }
 
     // The queue opens where the music is, every time, and a button leads back to it.
@@ -861,11 +912,11 @@ private slots:
         const QString music = library.root();
         library.setRoot("/nowhere");
         QTRY_VERIFY(!library.isAvailable() && !library.isScanning());
-        QVERIFY(find("Složka s hudbou teď není dostupná."));
+        QTRY_VERIFY(find("Složka s hudbou teď není dostupná."));
         picture("17-no-music");
         library.setRoot(music);
         QTRY_VERIFY(library.isAvailable() && !library.isScanning());
-        QVERIFY(!find("Složka s hudbou teď není dostupná."));
+        QTRY_VERIFY(!find("Složka s hudbou teď není dostupná."));
     }
 
     void pages()

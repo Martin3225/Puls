@@ -27,34 +27,53 @@ float phase(std::int64_t position, std::int64_t length)
 
 // --- control thread -------------------------------------------------------------------------
 
+void Mixer::send(const Command &command)
+{
+    m_waiting.push_back(command);
+    passOn();
+}
+
+void Mixer::passOn()
+{
+    while (!m_waiting.empty() && m_commands.push(m_waiting.front())) {
+        m_waiting.pop_front();
+    }
+}
+
+bool Mixer::nextEvent(Event &event)
+{
+    passOn();
+    return m_events.pop(event);
+}
+
 void Mixer::start(Deck *deck, int fadeOutFrames, int fadeInFrames, bool keepNext)
 {
-    m_commands.push({CommandType::Start, deck, 0, fadeOutFrames, fadeInFrames, keepNext});
+    send({CommandType::Start, deck, 0, fadeOutFrames, fadeInFrames, keepNext});
 }
 
 void Mixer::setNext(Deck *deck, std::uint64_t after)
 {
-    m_commands.push({CommandType::SetNext, deck, after, 0, 0, false});
+    send({CommandType::SetNext, deck, after, 0, 0, false});
 }
 
 void Mixer::dropNext()
 {
-    m_commands.push({CommandType::DropNext, nullptr, 0, 0, 0, false});
+    send({CommandType::DropNext, nullptr, 0, 0, 0, false});
 }
 
 void Mixer::pause()
 {
-    m_commands.push({CommandType::Pause, nullptr, 0, 0, 0, false});
+    send({CommandType::Pause, nullptr, 0, 0, 0, false});
 }
 
 void Mixer::resume()
 {
-    m_commands.push({CommandType::Resume, nullptr, 0, 0, 0, false});
+    send({CommandType::Resume, nullptr, 0, 0, 0, false});
 }
 
 void Mixer::stop(int fadeOutFrames)
 {
-    m_commands.push({CommandType::Stop, nullptr, 0, fadeOutFrames, 0, false});
+    send({CommandType::Stop, nullptr, 0, fadeOutFrames, 0, false});
 }
 
 void Mixer::pump()
@@ -62,7 +81,10 @@ void Mixer::pump()
     while (m_busy.test_and_set(std::memory_order_acquire)) {
         std::this_thread::yield();
     }
-    drainCommands();
+    do {
+        passOn();
+        drainCommands();
+    } while (!m_waiting.empty());
     m_busy.clear(std::memory_order_release);
 }
 

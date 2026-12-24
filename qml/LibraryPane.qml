@@ -73,8 +73,9 @@ Item {
     }
     function search() {
         const item = current();
-        if (item && item.focusSearch) {
-            item.focusSearch();
+        const songs = item?.inside ?? item; // of the folder, artist or mix that is open
+        if (songs?.focusSearch) {
+            songs.focusSearch();
         } else {
             page = "songs";
             Qt.callLater(() => (root.current() as SongsPage)?.focusSearch());
@@ -98,13 +99,20 @@ Item {
         y: 10
         tabs: root.pages
         current: root.page
-        room: root.width - 24 - (buttons.visible ? buttons.width + 12 : 0)
+        room: viewButton.x - x - 6
         busy: Downloads.pending > 0 ? "downloads" : PhoneSync.busy ? "phone" : ""
         onChosen: page => {
             if (root.page === page && root.current()?.close)
                 root.current().close();
             root.page = page;
         }
+    }
+    ViewButton {
+        id: viewButton
+
+        x: (buttons.visible ? buttons.x : root.width) - width - 12
+        y: 11
+        visible: root.page === "songs"
     }
     WindowButtons {
         id: buttons

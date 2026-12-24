@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import Puls
 
 // Folders or artists, and the songs of the one that was opened.
@@ -11,6 +10,7 @@ Item {
     required property int kind
     property string openedName
     readonly property bool opened: detail.active
+    readonly property SongsPage inside: detail.item as SongsPage
 
     function open(key: string, name: string) {
         openedName = name;
@@ -21,12 +21,8 @@ Item {
         detail.active = false;
     }
     function focusSearch() {
-        if (detail.item)
-            (detail.item as SongsPage).focusSearch();
-        else {
-            header.show();
-            search.forceActiveFocus();
-        }
+        header.show();
+        find.show();
     }
 
     Item {
@@ -51,7 +47,7 @@ Item {
             clip: true
             model: GroupList {
                 kind: root.kind
-                search: search.text
+                search: find.text
             }
             delegate: GroupTile {
                 onOpened: (key, name) => root.open(key, name)
@@ -69,23 +65,13 @@ Item {
             id: header
 
             flick: view
-            pinned: search.text !== ""
+            pinned: find.text !== ""
 
-            PageHeader {
+            FindBar {
+                id: find
+
                 width: parent.width
-
-                TextBox {
-                    id: search
-
-                    Layout.fillWidth: true
-                    icon: "search"
-                    clearable: true
-                    placeholderText: root.kind === GroupList.Folders ? qsTr("Hledat složku") : qsTr("Hledat interpreta")
-                    Keys.onEscapePressed: {
-                        clear();
-                        root.forceActiveFocus();
-                    }
-                }
+                placeholderText: root.kind === GroupList.Folders ? qsTr("Hledat složku") : qsTr("Hledat interpreta")
             }
         }
     }

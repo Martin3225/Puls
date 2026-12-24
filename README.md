@@ -20,7 +20,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 
 - **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
 - **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou vedle hlasitosti nebo v nastavení. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
-- **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se při rolování dolů schová a při rolování nahoru vrátí, přepnutí na seznam nebo obaly je vedle něj v nabídce řazení.
+- **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se ukáže po Ctrl+F a zavře klávesou Esc. Řazení a přepnutí na seznam nebo obaly je v nabídce vpravo od záložek.
 - **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
 - **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
 - **Statistiky:** počítají se od prvního spuštění. Jako přehrání platí aspoň polovina skladby nebo čtyři minuty.
