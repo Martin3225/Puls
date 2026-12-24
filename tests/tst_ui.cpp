@@ -1403,6 +1403,7 @@ private slots:
             }
         }
         qputenv("PULS_PHONE", phone.path().toUtf8());
+        m_services->settings.setPhoneFolder("Music/Hudba");
         QVERIFY(click("Telefon"));
         QTRY_VERIFY(m_services->phoneSync.isReachable());
         QVERIFY(click("Porovnat"));

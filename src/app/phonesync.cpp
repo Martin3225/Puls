@@ -36,6 +36,8 @@ const QString kDaemonPath = QStringLiteral("/modules/kdeconnect");
 const QString kDaemon = QStringLiteral("org.kde.kdeconnect.daemon");
 const QString kSftp = QStringLiteral("org.kde.kdeconnect.device.sftp");
 
+const QString kOwnStorage = QStringLiteral("/storage/emulated/0"); // of every phone with Android
+
 // How long a phone may say nothing while it is being read, while it works and after "Zastavit". rsync
 // gives up by itself after two minutes.
 constexpr std::chrono::milliseconds kReading = 60s;
@@ -44,6 +46,8 @@ constexpr std::chrono::milliseconds kStopping = 15s;
 
 // Runs a program if there is something at $1.
 const QString kInStorage = QStringLiteral("test -d \"$1\" || { echo 'Transport endpoint is not connected' >&2; exit 9; }; shift; exec \"$@\"");
+// Creates the folder $1 before that.
+const QString kWithFolder = QStringLiteral("mkdir -p -- \"$1\" && shift && exec \"$@\"");
 // When the phone goes away, an ordinary folder of this computer stays in its place. Nothing may be
 // written there. $1 is the folder in the phone and $2 the file system it has to be on.
 const QString kOnlyInPhone = QStringLiteral("test \"$(stat -c %d -- \"$1\" 2>/dev/null)\" = \"$2\" || { echo 'Transport endpoint is not connected' >&2; exit 9; }; "
@@ -102,10 +106,14 @@ QString devicePath(const QString &id)
     return kDaemonPath + QStringLiteral("/devices/") + id;
 }
 
-// A folder that plays the phone in tests.
+// A folder that plays the phone in tests, and another one for its memory card.
 QString pretendedPhone()
 {
     return qEnvironmentVariable("PULS_PHONE");
+}
+QString pretendedCard()
+{
+    return qEnvironmentVariable("PULS_PHONE_CARD");
 }
 
 QProcessEnvironment plainLanguage()
@@ -149,6 +157,24 @@ qint64 bytesOf(const auto &items)
 
 } // namespace
 
+QList<PhoneStorage> storagesIn(const QVariantMap &directories, const QString &point)
+{
+    QList<PhoneStorage> storages;
+    for (auto directory = directories.cbegin(); directory != directories.cend(); ++directory) {
+        const QString path = directory.key().startsWith(point) ? QDir::cleanPath(directory.key().mid(point.size())) : QString();
+        if (path.isEmpty() || path == u"/" || path == u".") {
+            storages.clear(); // an old KDE Connect in the phone only says where everything begins
+            break;
+        }
+        storages.append({path, directory.value().toString()});
+    }
+    if (storages.isEmpty()) {
+        return {{kOwnStorage, {}}};
+    }
+    std::stable_partition(storages.begin(), storages.end(), [](const PhoneStorage &storage) { return storage.path == kOwnStorage; });
+    return storages;
+}
+
 PhoneSync::PhoneSync(Database &database, Library &library, Settings &settings, QObject *parent)
     : QObject(parent)
     , m_database(database)
@@ -158,8 +184,16 @@ PhoneSync::PhoneSync(Database &database, Library &library, Settings &settings, Q
     // What is on the screen belongs to one phone and one pair of folders.
     connect(&settings, &Settings::phoneChanged, this, &PhoneSync::phonesChanged);
     connect(&settings, &Settings::phoneChanged, this, &PhoneSync::forget);
+    connect(&settings, &Settings::phoneChanged, this, [this] { // another phone has other cards
+        m_storages.clear();
+        m_settings.setPhoneStorage({});
+        emit storagesChanged();
+    });
+    connect(&settings, &Settings::phoneStorageChanged, this, &PhoneSync::storagesChanged);
+    connect(&settings, &Settings::phoneStorageChanged, this, &PhoneSync::forget);
     connect(&settings, &Settings::phoneFolderChanged, this, &PhoneSync::forget);
     connect(&library, &Library::rootChanged, this, &PhoneSync::forget);
+    connect(&library, &Library::rootChanged, this, &PhoneSync::usualFolderChanged);
 
     m_unmountTimer.setSingleShot(true);
     m_unmountTimer.setInterval(60'000);
@@ -359,11 +393,56 @@ void PhoneSync::search()
     lookForPhones();
 }
 
+// The phone itself is an empty path, whatever it calls its storage.
+QVariantList PhoneSync::storages() const
+{
+    const auto describe = [](const QString &path, const QString &name) { return QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("name"), name}}; };
+    const QString chosen = m_settings.phoneStorage();
+    const QString own = m_storages.isEmpty() ? QString() : m_storages.constFirst().name;
+    QVariantList storages{describe({}, own.isEmpty() ? tr("Vnitřní úložiště") : own)};
+    bool isKnown = chosen.isEmpty();
+    for (const PhoneStorage &storage : m_storages.mid(1)) {
+        storages.append(describe(storage.path, storage.name));
+        isKnown = isKnown || storage.path == chosen;
+    }
+    if (!isKnown) {
+        storages.append(describe(chosen, chosen.section(u'/', -1))); // it is not in the phone now
+    }
+    return storages;
+}
+
+// Phones keep music in "Music". A library with another name gets a folder of its own there.
+QString PhoneSync::usualFolder() const
+{
+    const QString music = QStringLiteral("Music");
+    const QString name = QDir(m_library.root()).dirName();
+    return m_library.root().isEmpty() || name.isEmpty() || name.compare(music, Qt::CaseInsensitive) == 0 ? music : music + u'/' + name;
+}
+
+void PhoneSync::useStorage(const QString &point, const QList<PhoneStorage> &storages)
+{
+    if (m_storages != storages) {
+        m_storages = storages;
+        emit storagesChanged();
+    }
+    const QString chosen = m_settings.phoneStorage();
+    const bool isThere = std::any_of(storages.begin(), storages.end(), [&chosen](const PhoneStorage &storage) { return storage.path == chosen; });
+    if (!chosen.isEmpty() && !isThere) { // nothing else may take the place of a card that is out
+        fail(tr("Vybrané úložiště teď v telefonu není. Vlož kartu, nebo níž vyber jiné."));
+        return;
+    }
+    m_storage = point + (chosen.isEmpty() ? storages.constFirst().path : chosen);
+    list();
+}
+
 void PhoneSync::mount()
 {
     if (!pretendedPhone().isEmpty()) {
-        m_storage = pretendedPhone();
-        list();
+        QList<PhoneStorage> storages{{pretendedPhone(), {}}};
+        if (!pretendedCard().isEmpty()) {
+            storages.append({pretendedCard(), tr("Zkušební karta")});
+        }
+        useStorage({}, storages);
         return;
     }
     const int attempt = ++m_attempt;
@@ -375,7 +454,7 @@ void PhoneSync::mount()
                      : tr("KDE Connect neodpovídá: %1").arg(reply.errorMessage()));
     };
     const auto findFolder = [this, attempt, sftp, refused] {
-        ask(sftp, kSftp, QStringLiteral("mountPoint"), {}, 10'000, [this, attempt, refused](const QDBusMessage &reply) {
+        ask(sftp, kSftp, QStringLiteral("mountPoint"), {}, 10'000, [this, attempt, sftp, refused](const QDBusMessage &reply) {
             if (attempt != m_attempt) {
                 return;
             }
@@ -384,8 +463,11 @@ void PhoneSync::mount()
                 refused(reply);
                 return;
             }
-            m_storage = point + QStringLiteral("/storage/emulated/0");
-            list();
+            ask(sftp, kSftp, QStringLiteral("getDirectories"), {}, 10'000, [this, attempt, point](const QDBusMessage &reply) {
+                if (attempt == m_attempt) {
+                    useStorage(point, storagesIn(qdbus_cast<QVariantMap>(reply.arguments().value(0)), point));
+                }
+            });
         });
     };
     ask(sftp, kSftp, QStringLiteral("isMounted"), {}, 10'000, [this, attempt, id, sftp, refused, findFolder](const QDBusMessage &reply) {
@@ -452,18 +534,19 @@ void PhoneSync::hangUp(const QString &phone)
 
 // --- comparing ------------------------------------------------------------------------------
 
-void PhoneSync::setState(State state, const QString &message, bool failed)
+void PhoneSync::setState(State state, const QString &message, bool failed, bool isFolderMissing)
 {
     m_state = state;
     m_message = message;
     m_failed = failed;
+    m_isFolderMissing = isFolderMissing;
     emit stateChanged();
     if (!isBusy()) {
         unmountSoon();
     }
 }
 
-void PhoneSync::fail(const QString &message)
+void PhoneSync::fail(const QString &message, bool isFolderMissing)
 {
     ++m_attempt;
     m_waiting.stop();
@@ -471,7 +554,7 @@ void PhoneSync::fail(const QString &message)
     m_landing.clear();
     m_decision.reset();
     m_plan = {};
-    setState(Idle, message, true);
+    setState(Idle, message, true, isFolderMissing);
     emit planChanged();
 }
 
@@ -504,6 +587,14 @@ void PhoneSync::compare()
     }
 }
 
+void PhoneSync::createFolder()
+{
+    if (m_isFolderMissing) {
+        m_decision.reset();
+        begin(true);
+    }
+}
+
 void PhoneSync::start(const QVariantMap &decisions)
 {
     // The list may have been on the screen for hours. Before anything is touched, both sides are
@@ -514,10 +605,11 @@ void PhoneSync::start(const QVariantMap &decisions)
     }
 }
 
-void PhoneSync::begin()
+void PhoneSync::begin(bool isCreating)
 {
+    m_isCreating = isCreating;
     if (QStandardPaths::findExecutable(QStringLiteral("rsync")).isEmpty()) {
-        fail(tr("Chybí program rsync. Nainstaluješ ho v terminálu příkazem: sudo pacman -S rsync"));
+        fail(tr("Chybí program rsync. Nainstaluj balíček rsync a zkus to znovu."));
         return;
     }
     if (const QString trouble = m_library.trouble(); !trouble.isEmpty()) {
@@ -528,7 +620,7 @@ void PhoneSync::begin()
         fail(tr("Telefon není v dosahu. Musí být na stejné síti a mít spuštěný KDE Connect."));
         return;
     }
-    m_inside = QDir::cleanPath(u'/' + m_settings.phoneFolder()).mid(1);
+    m_inside = QDir::cleanPath(u'/' + (m_settings.phoneFolder().isEmpty() ? usualFolder() : m_settings.phoneFolder())).mid(1);
     if (m_inside.isEmpty()) {
         fail(tr("Chybí název složky s hudbou v telefonu."));
         return;
@@ -536,7 +628,8 @@ void PhoneSync::begin()
     m_phone = phoneId();
     m_settings.setPhone(m_phone); // no other phone will take its place when this one is away
     m_root = m_library.root();
-    m_place = QStringList{m_phone, m_inside, m_root}.join(u'\n');
+    const QString storage = m_settings.phoneStorage();
+    m_place = QStringList{m_phone, storage.isEmpty() ? m_inside : storage + u'/' + m_inside, m_root}.join(u'\n');
     QDir(stagingIn(m_root)).removeRecursively(); // of a synchronisation that was cut off
     m_stopped = m_isLost = m_isOutdated = false;
     m_errors.clear();
@@ -553,8 +646,11 @@ void PhoneSync::list()
     setState(m_state == Working ? Checking : Comparing);
     m_waiting.start(m_patience.value_or(kReading));
     Background::start(*m_listHere, QStringLiteral("find"), listingArguments(m_root, Where::Here), plainLanguage());
-    Background::start(*m_listThere, QStringLiteral("sh"),
-                      QStringList{QStringLiteral("-c"), kInStorage, QStringLiteral("sh"), m_storage, QStringLiteral("find")} + listingArguments(m_folder, Where::InPhone), plainLanguage());
+    QStringList inPhone{QStringLiteral("-c"), kInStorage, QStringLiteral("sh"), m_storage};
+    if (std::exchange(m_isCreating, false)) {
+        inPhone << QStringLiteral("sh") << QStringLiteral("-c") << kWithFolder << QStringLiteral("sh") << m_folder;
+    }
+    Background::start(*m_listThere, QStringLiteral("sh"), inPhone + QStringList{QStringLiteral("find")} + listingArguments(m_folder, Where::InPhone), plainLanguage());
 }
 
 void PhoneSync::listed()
@@ -574,8 +670,10 @@ void PhoneSync::listed()
         const QString error = errorOf(*m_listThere);
         if (isLostConnection(error)) {
             failWithoutPhone(explain(error));
+        } else if (error.contains(m_folder) && error.contains(u"No such file")) {
+            fail(tr("V telefonu není složka %1. Můžeš ji vytvořit, nebo níž zadat jinou.").arg(m_inside), true);
         } else {
-            fail(error.contains(m_folder) && error.contains(u"No such file") ? tr("V telefonu není složka %1. Uprav její název níž.").arg(m_inside) : explain(error));
+            fail(explain(error));
         }
         return;
     }

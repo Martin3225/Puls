@@ -9,6 +9,7 @@
 #include <QDirIterator>
 #include <QElapsedTimer>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -1017,6 +1018,79 @@ private slots:
         run(decide(PhoneSync::GoneThere, PhoneSync::PhoneIsRight));
         QCOMPARE(files(m_music), QStringList({"c.mp3"}));
         QCOMPARE(files(m_trash + "/files"), QStringList({"a.mp3", "b.mp3"}));
+    }
+
+    void storagesOfThePhone()
+    {
+        const PhoneStorage own{"/storage/emulated/0", "Internal shared storage"};
+        const PhoneStorage card{"/storage/1A2B-3C4D", "SD card"};
+        QCOMPARE(storagesIn({{"/run/phone" + own.path, own.name}, {"/run/phone" + card.path, card.name}}, "/run/phone"), QList({own, card}));
+        QCOMPARE(storagesIn({{"/run/phone" + card.path + '/', card.name}}, "/run/phone"), QList({card}));
+        // What the computer makes up when the phone does not say it, and what it answers without a phone.
+        const QList<PhoneStorage> usual{{own.path, {}}};
+        QCOMPARE(storagesIn({{"/run/phone", "All files"}, {"/run/phone/DCIM/Camera", "Camera pictures"}}, "/run/phone"), usual);
+        QCOMPARE(storagesIn({{"/run/phone/", "All files"}}, "/run/phone"), usual);
+        QCOMPARE(storagesIn({{"/elsewhere/storage", "x"}}, "/run/phone"), usual);
+        QCOMPARE(storagesIn({}, "/run/phone"), usual);
+    }
+
+    void memoryCard()
+    {
+        share({"a.mp3"});
+        QCOMPARE(m_sync->storages().size(), 1);
+        const QString card = m_folder->filePath("card");
+        QDir().mkpath(card + "/Music/Hudba");
+        qputenv("PULS_PHONE_CARD", card.toUtf8());
+        const auto forgetTheCard = qScopeGuard([] { qunsetenv("PULS_PHONE_CARD"); });
+        compare();
+        QCOMPARE(m_sync->files(), 0); // nobody has asked for the card
+        QCOMPARE(m_sync->storages().size(), 2);
+        m_settings->setPhoneStorage(m_sync->storages().at(1).toMap().value("path").toString());
+        QCOMPARE(m_sync->state(), PhoneSync::Idle);
+        compare();
+        QCOMPARE(paths(m_sync->plan().toPhone), QStringList({"a.mp3"})); // it is not taken for deleted
+        run();
+        QCOMPARE(files(card + "/Music/Hudba"), QStringList({"a.mp3"}));
+
+        // When the card is out, nothing goes to the phone instead.
+        put(m_music + "/b.mp3", "b");
+        qunsetenv("PULS_PHONE_CARD");
+        m_sync->compare();
+        wait();
+        QVERIFY(m_sync->hasFailed() && !m_sync->isFolderMissing());
+        QCOMPARE(m_sync->storages().size(), 2); // and it can still be seen what is chosen
+        QCOMPARE(files(m_phone), QStringList({"a.mp3"}));
+
+        m_settings->setPhone("another"); // which has no such card
+        QCOMPARE(m_settings->phoneStorage(), QString());
+        m_settings->setPhone("test");
+        compare();
+        QCOMPARE(paths(m_sync->plan().toPhone), QStringList({"b.mp3"})); // the phone itself is remembered
+        QVERIFY(m_sync->plan().goneThere.isEmpty());
+    }
+
+    void missingFolder()
+    {
+        QCOMPARE(m_sync->usualFolder(), QString("Music/Hudba")); // after the one in the computer
+        QVERIFY(QDir(m_phone).removeRecursively());
+        put(m_music + "/a.mp3", "a");
+        m_sync->createFolder(); // only when it is known to be missing
+        QCOMPARE(m_sync->state(), PhoneSync::Idle);
+        m_sync->compare();
+        wait();
+        QVERIFY(m_sync->hasFailed() && m_sync->isFolderMissing());
+        QVERIFY(!QDir(m_phone).exists()); // and nobody has asked for it yet
+        m_sync->createFolder();
+        wait();
+        QVERIFY(!m_sync->hasFailed() && !m_sync->isFolderMissing());
+        QCOMPARE(paths(m_sync->plan().toPhone), QStringList({"a.mp3"}));
+        run();
+        QCOMPARE(files(m_phone), QStringList({"a.mp3"}));
+
+        const QString plain = m_folder->filePath("computer/music");
+        QDir().mkpath(plain);
+        m_library->setRoot(plain);
+        QCOMPARE(m_sync->usualFolder(), QString("Music"));
     }
 
     void anotherPlaceStartsFromTheBeginning()

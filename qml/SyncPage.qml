@@ -180,6 +180,11 @@ ScrollPage {
                     text: PhoneSync.message
                     wrapMode: Text.Wrap
                 }
+                PillButton {
+                    text: qsTr("Vytvořit složku")
+                    visible: PhoneSync.folderMissing && PhoneSync.reachable
+                    onClicked: PhoneSync.createFolder()
+                }
             }
             // Above the lists, so that it does not run away when they are opened.
             RowLayout {
@@ -219,13 +224,28 @@ ScrollPage {
 
         SettingRow {
             title: qsTr("Složka v telefonu")
-            note: qsTr("Uvnitř vnitřního úložiště telefonu")
+            note: qsTr("Cesta uvnitř úložiště telefonu")
 
             TextBox {
                 width: 220
                 text: Settings.phoneFolder
+                placeholderText: PhoneSync.usualFolder
                 enabled: !PhoneSync.busy
                 onEditingFinished: Settings.phoneFolder = text.trim()
+            }
+        }
+        SettingRow {
+            title: qsTr("Úložiště v telefonu")
+            visible: PhoneSync.storages.length > 1
+
+            Picker {
+                enabled: !PhoneSync.busy
+                options: PhoneSync.storages.map(storage => ({
+                            text: storage.name,
+                            value: storage.path
+                        }))
+                value: Settings.phoneStorage
+                onChosen: value => Settings.phoneStorage = value
             }
         }
         SettingRow {

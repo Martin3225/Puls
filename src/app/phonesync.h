@@ -25,6 +25,17 @@ namespace Puls
 class Library;
 class Settings;
 
+struct PhoneStorage
+{
+    QString path; // in the mounted phone
+    QString name;
+
+    bool operator==(const PhoneStorage &) const = default;
+};
+// What a phone offers according to KDE Connect, which has mounted it at `point`. Its own storage goes
+// first, memory cards after it. There always is at least one.
+QList<PhoneStorage> storagesIn(const QVariantMap &directories, const QString &point);
+
 // Keeps the music in the phone and in the computer alike. KDE Connect makes the phone's storage
 // available as a folder and rsync copies the files. Nothing is copied before the user has seen
 // what is going to happen, nothing is deleted without being asked for, and when each side has a
@@ -40,10 +51,13 @@ class PhoneSync : public QObject
     Q_PROPERTY(bool stopping READ isStopping NOTIFY stateChanged)
     Q_PROPERTY(QString message READ message NOTIFY stateChanged) // how the last attempt ended
     Q_PROPERTY(bool failed READ hasFailed NOTIFY stateChanged)
+    Q_PROPERTY(bool folderMissing READ isFolderMissing NOTIFY stateChanged) // that is why it failed
     Q_PROPERTY(QVariantList phones READ phones NOTIFY phonesChanged) // {id, name, reachable}
     Q_PROPERTY(QString phoneId READ phoneId NOTIFY phonesChanged)
     Q_PROPERTY(QString phoneName READ phoneName NOTIFY phonesChanged)
     Q_PROPERTY(bool reachable READ isReachable NOTIFY phonesChanged)
+    Q_PROPERTY(QVariantList storages READ storages NOTIFY storagesChanged) // {path, name}, known since the first connection
+    Q_PROPERTY(QString usualFolder READ usualFolder NOTIFY usualFolderChanged) // unless the settings name another one
     // {kind, choice, files, bytes, keys, names}; only the first names of long lists. `choice` is what
     // happens to them unless the user decides otherwise.
     Q_PROPERTY(QVariantList groups READ groups NOTIFY planChanged)
@@ -84,10 +98,13 @@ public:
     bool isStopping() const { return m_state == Working && m_stopped; }
     QString message() const { return m_message; }
     bool hasFailed() const { return m_failed; }
+    bool isFolderMissing() const { return m_isFolderMissing; }
     QVariantList phones() const { return m_phones; }
     QString phoneId() const { return phone().value(QStringLiteral("id")).toString(); }
     QString phoneName() const { return phone().value(QStringLiteral("name")).toString(); }
     bool isReachable() const { return phone().value(QStringLiteral("reachable")).toBool(); }
+    QVariantList storages() const;
+    QString usualFolder() const;
     QVariantList groups() const;
     int files() const;
     int undecided() const { return static_cast<int>(m_plan.different.size() + m_plan.elsewhere.size()); }
@@ -100,6 +117,7 @@ public:
 
     Q_INVOKABLE void search(); // asks the phones around to answer
     Q_INVOKABLE void compare();
+    Q_INVOKABLE void createFolder(); // the missing one, then compares
     // Decisions are the choices for whole kinds, by their number, and for single songs, by "kind:key".
     // Without any, nothing is lost: songs are copied, moves are followed and the rest is left alone.
     Q_INVOKABLE void start(const QVariantMap &decisions = {});
@@ -114,6 +132,8 @@ signals:
     void activeChanged();
     void stateChanged();
     void phonesChanged();
+    void storagesChanged();
+    void usualFolderChanged();
     void planChanged();
     void progressChanged();
 
@@ -161,12 +181,13 @@ private:
 
     QVariantMap phone() const;
     void ask(const QString &path, const QString &interface, const QString &method, const QVariantList &arguments, int timeout, const Answer &answer);
-    void setState(State state, const QString &message = {}, bool failed = false);
-    void fail(const QString &message);
+    void setState(State state, const QString &message = {}, bool failed = false, bool isFolderMissing = false);
+    void fail(const QString &message, bool isFolderMissing = false);
     void failWithoutPhone(const QString &message);
     void forget();
-    void begin();
+    void begin(bool isCreating = false);
     void mount();
+    void useStorage(const QString &point, const QList<PhoneStorage> &storages);
     void unmountSoon();
     void unmount();
     void hangUp(const QString &phone);
@@ -200,7 +221,9 @@ private:
     State m_state = Idle;
     QString m_message;
     bool m_failed = false;
+    bool m_isFolderMissing = false;
     QVariantList m_phones;
+    QList<PhoneStorage> m_storages;
     int m_question = 0; // answers to older questions are not listened to
     int m_attempt = 0;
 
@@ -211,6 +234,7 @@ private:
     QString m_storage; // of the phone, as a folder here
     QString m_folder; // with music in the phone
     QString m_place; // the phone and the pair of folders, as they are remembered
+    bool m_isCreating = false; // the folder in the phone, if it is not there
     QString m_mounted; // the phone we have mounted ourselves
     QTimer m_unmountTimer;
     bool m_isOutdated = false; // the settings have changed during the work

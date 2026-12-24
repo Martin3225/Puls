@@ -67,7 +67,8 @@ class Settings : public QObject
     PULS_SETTING(int, videoHeight, setVideoHeight, 1080)
     PULS_SETTING(bool, splitPlaylists, setSplitPlaylists, true) // a folder for every downloaded playlist
     PULS_SETTING(QString, phone, setPhone, QString()) // as KDE Connect calls it
-    PULS_SETTING(QString, phoneFolder, setPhoneFolder, QStringLiteral("Music/Hudba"))
+    PULS_SETTING(QString, phoneStorage, setPhoneStorage, QString()) // a memory card, or nothing for the phone itself
+    PULS_SETTING(QString, phoneFolder, setPhoneFolder, QString()) // nothing for PhoneSync::usualFolder
     PULS_SETTING(int, windowWidth, setWindowWidth, 1180)
     PULS_SETTING(int, windowHeight, setWindowHeight, 740)
     PULS_SETTING(bool, windowMaximized, setWindowMaximized, false)
