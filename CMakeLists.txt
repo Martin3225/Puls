@@ -132,6 +132,7 @@ puls_test(tst_library puls-core)
 puls_test(tst_mixes puls-core)
 puls_test(tst_downloads puls-app)
 puls_test(tst_sync puls-app)
+puls_test(tst_covers puls-app)
 puls_test(tst_sound puls-app)
 
 add_executable(tst_ui tests/tst_ui.cpp)

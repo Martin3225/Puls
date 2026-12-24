@@ -297,7 +297,8 @@ public:
                                           m_parts.value(3).toDouble() / 1000.0);
             }
         }
-        emit finished();
+        // Not from this thread: whoever hears it deletes the picture, while the signal would still be on its way.
+        QMetaObject::invokeMethod(this, &QQuickImageResponse::finished, Qt::QueuedConnection);
     }
 
     void cancel() override { m_cancelled.store(true); }
