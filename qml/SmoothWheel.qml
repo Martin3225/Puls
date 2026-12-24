@@ -9,15 +9,16 @@ WheelHandler {
     property real step: 130
     property real goal: 0
     property real placed: 0 // where the glide has left the list; anywhere else means that somebody moved it
-    property real pace: 0 // turns per second lately
-    property real lastTurn: 0
 
-    // Within the list and on a whole pixel of the screen.
     function bounded(y: real): real {
         const low = flick.originY - flick.topMargin;
         const high = Math.max(low, flick.originY + flick.contentHeight - flick.height + flick.bottomMargin);
+        return Math.max(low, Math.min(high, y));
+    }
+    // Where the list may come to rest: on a whole pixel of the screen.
+    function resting(y: real): real {
         const ratio = flick.Screen.devicePixelRatio;
-        return Math.max(low, Math.min(high, Math.round(y * ratio) / ratio));
+        return bounded(Math.round(y * ratio) / ratio);
     }
     function glideTo(y: real) {
         goal = bounded(y);
@@ -28,7 +29,7 @@ WheelHandler {
     }
     // The same for a place that may be far away: most of the way is skipped.
     function travelTo(y: real) {
-        const place = bounded(y);
+        const place = resting(y);
         const farthest = 1.5 * flick.height;
         glide.stop();
         if (Math.abs(place - flick.contentY) > farthest)
@@ -40,20 +41,14 @@ WheelHandler {
     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
     onWheel: event => {
         if (event.phase !== Qt.NoScrollPhase) {
-            flick.contentY = bounded(flick.contentY - event.pixelDelta.y); // as far as the fingers went
+            flick.contentY = resting(flick.contentY - event.pixelDelta.y); // as far as the fingers went
             return;
         }
         const turns = event.angleDelta.y / 120;
         if (turns === 0)
             return;
-        const now = Date.now();
-        pace = pace * Math.exp(Math.min(0, lastTurn - now) / 120) + Math.abs(turns) / 0.12;
-        lastTurn = now;
-        // A finger turns the wheel at most some twenty times a second. Only a wheel that spins freely
-        // is faster, and then somebody wants to get far.
-        const reach = step * Math.max(1, Math.min(5, 1 + (pace - 20) / 25));
         const onTheWay = glide.running && (goal - flick.contentY) * turns < 0;
-        glideTo((onTheWay ? goal : flick.contentY) - turns * reach);
+        glideTo((onTheWay ? goal : flick.contentY) - turns * step);
     }
 
     // Follows the goal wherever it moves, so a stream of small turns does not hold it back.
@@ -64,7 +59,7 @@ WheelHandler {
                 stop();
                 return;
             }
-            const place = root.bounded(root.goal);
+            const place = root.resting(root.goal);
             const left = place - flick.contentY;
             if (Math.abs(left) < 0.4) {
                 flick.contentY = place;

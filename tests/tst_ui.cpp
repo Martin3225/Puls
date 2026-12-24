@@ -433,26 +433,30 @@ private slots:
     // to wait until they stop, and the faster the wheel spins, the farther a turn goes.
     void freeWheel()
     {
+        QTest::qWait(700);
         QQuickItem *view = list();
         QVERIFY(view);
         const auto place = [view] { return view->property("contentY").toDouble(); };
-        const double end = view->property("originY").toDouble() + view->property("contentHeight").toDouble() + view->property("bottomMargin").toDouble() - view->height();
+        const double top = place();
+        double during = 0.0; // how far the list got while the wheel was still turning
         const auto spin = [&](int angle, int times) {
-            QTest::qWait(700);
-            const double from = place();
             for (int i = 0; i < times; ++i) {
                 turnWheel(angle);
                 QTest::qWait(4);
             }
-            return place() - from;
+            during = place() - top;
+            QTest::qWait(700);
+            return place() - top;
         };
         const double slow = spin(-15, 60); // 7.5 turns
-        QTest::qWait(700);
-        const double whole = place();
-        qInfo("moved %.0f of %.0f while the wheel was turning, the end is at %.0f", slow, whole, end);
-        QVERIFY(whole > 900);
-        QVERIFY(slow > 0.5 * whole);
-        QVERIFY(spin(120, 60) < -0.9 * whole);
+        qInfo("moved by %.0f of %.0f while the wheel was turning", during, slow);
+        QVERIFY(slow > 900);
+        QVERIFY(during > 0.5 * slow);
+        QCOMPARE(spin(60, 60), 0.0);
+        // However fast it spins, a turn is always worth the same.
+        const double fast = spin(-60, 15);
+        QVERIFY2(std::abs(fast - slow) < 2.0, qPrintable(QString("%1 and %2").arg(slow).arg(fast)));
+        QCOMPARE(spin(120, 60), 0.0);
     }
 
     void volumeWheel()
