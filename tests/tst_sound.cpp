@@ -109,7 +109,7 @@ struct Rig
         int read(float *out, int frames) override
         {
             const auto count = std::min(static_cast<std::size_t>(frames), sound.size() / 2 - at);
-            std::copy_n(&sound[2 * at], 2 * count, out);
+            std::copy_n(sound.data() + 2 * at, 2 * count, out);
             at += count;
             return static_cast<int>(count);
         }

@@ -71,7 +71,7 @@ private slots:
     // Nothing is left out and nothing that is filled in later gets lost.
     void translations()
     {
-        QFile file(QFINDTESTDATA("../i18n/puls_cs.ts"));
+        QFile file(QFINDTESTDATA("i18n/puls_cs.ts"));
         QVERIFY(file.open(QIODevice::ReadOnly));
         static const QRegularExpression places(QStringLiteral("%(?:Ln|n|\\d)"));
         const auto placesIn = [](const QString &text) {

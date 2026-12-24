@@ -119,6 +119,11 @@ class LibraryTest : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        QLocale::setDefault(QLocale::English); // the C locale of a build server cannot count in names
+    }
+
     void linksAreRecognised()
     {
         QCOMPARE(youtubeIdIn("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), QString("dQw4w9WgXcQ"));
@@ -208,7 +213,7 @@ private slots:
     // What the menu entry promises to the desktop.
     void everyPromisedTypeOpens()
     {
-        QFile entry(QFINDTESTDATA("../data/puls.desktop.in"));
+        QFile entry(QFINDTESTDATA("data/puls.desktop.in"));
         QVERIFY(entry.open(QIODevice::ReadOnly));
         static const QRegularExpression line("^MimeType=(.*)$", QRegularExpression::MultilineOption);
         const QStringList promised = line.match(entry.readAll()).captured(1).split(u';', Qt::SkipEmptyParts);

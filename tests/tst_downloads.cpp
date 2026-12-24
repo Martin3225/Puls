@@ -104,7 +104,7 @@ private slots:
     void initTestCase()
     {
         qputenv("PULS_HOME", m_folder.filePath("home").toUtf8());
-        qputenv("PULS_YTDLP", QFINDTESTDATA("fake-yt-dlp").toUtf8());
+        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
         qputenv("FAKE_VIDEOS", m_videos.toUtf8());
         qputenv("PULS_PREVIEWS", ("file://" + m_videos + "/pictures").toUtf8());
         QDir().mkpath(m_videos);

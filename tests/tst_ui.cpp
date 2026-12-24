@@ -874,7 +874,7 @@ private slots:
         QTemporaryDir offer;
         QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=60", "-pix_fmt", "yuv420p",
                                              "-preset", "ultrafast", offer.filePath("film.mp4")}), 0);
-        qputenv("PULS_YTDLP", QFINDTESTDATA("fake-yt-dlp").toUtf8());
+        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
         qputenv("FAKE_VIDEOS", offer.path().toUtf8());
         QList<qint64> songs;
         for (const Track &track : m_services->library.tracks()) {
@@ -1336,7 +1336,7 @@ private slots:
     void downloads()
     {
         QTemporaryDir offer;
-        qputenv("PULS_YTDLP", QFINDTESTDATA("fake-yt-dlp").toUtf8());
+        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
         qputenv("FAKE_VIDEOS", offer.path().toUtf8());
         qputenv("PULS_PREVIEWS", ("file://" + offer.path()).toUtf8());
         const auto write = [&offer](const QString &id, const QJsonObject &info) {
