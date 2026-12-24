@@ -680,6 +680,8 @@ QVariantList PhoneSync::groups() const
                                   {QStringLiteral("names"), names}});
     };
     const auto name = [](const SyncItem &item) { return item.path; };
+    const auto onlyHere = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  stejně se v telefonu jmenuje %2").arg(item.path, item.namesake); };
+    const auto onlyInPhone = [](const SyncItem &item) { return item.namesake.isEmpty() ? item.path : tr("%1  ·  stejně se v počítači jmenuje %2").arg(item.path, item.namesake); };
     const auto places = [](const SyncMove &move) {
         const QString file = Files::fileName(move.here);
         if (file != Files::fileName(move.there)) {
@@ -692,15 +694,15 @@ QVariantList PhoneSync::groups() const
         const QString newer = item.newer > 0 ? tr("novější je v počítači") : item.newer < 0 ? tr("novější je v telefonu") : tr("stejně staré");
         return tr("%1  ·  počítač %2, telefon %3, %4").arg(item.path, App::size(static_cast<double>(item.size)), App::size(static_cast<double>(item.otherSize)), newer);
     };
-    add(ToPhone, m_plan.toPhone, bytesOf(m_plan.toPhone), name);
-    add(ToComputer, m_plan.toComputer, bytesOf(m_plan.toComputer), name);
+    add(ToPhone, m_plan.toPhone, bytesOf(m_plan.toPhone), onlyHere);
+    add(ToComputer, m_plan.toComputer, bytesOf(m_plan.toComputer), onlyInPhone);
     add(ChangedHere, m_plan.changedHere, bytesOf(m_plan.changedHere), name);
     add(ChangedThere, m_plan.changedThere, bytesOf(m_plan.changedThere), name);
     add(MovedHere, m_plan.movedHere, bytesOf(m_plan.movedHere), places);
     add(MovedThere, m_plan.movedThere, bytesOf(m_plan.movedThere), places);
     add(Elsewhere, m_plan.elsewhere, bytesOf(m_plan.elsewhere), places);
-    add(GoneHere, m_plan.goneHere, bytesOf(m_plan.goneHere), name);
-    add(GoneThere, m_plan.goneThere, bytesOf(m_plan.goneThere), name);
+    add(GoneHere, m_plan.goneHere, bytesOf(m_plan.goneHere), onlyInPhone);
+    add(GoneThere, m_plan.goneThere, bytesOf(m_plan.goneThere), onlyHere);
     add(Different, m_plan.different, bytesOf(m_plan.different), versions);
     add(Skipped, m_plan.skipped, 0, [](const SyncPlan::Skipped &item) { return item.path + QStringLiteral("  ·  ") + item.reason; });
     return groups;

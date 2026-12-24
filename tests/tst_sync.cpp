@@ -454,6 +454,15 @@ private slots:
         QCOMPARE(paths(copied.toPhone), QStringList({"Best/a.mp3"}));
         QVERIFY(copied.skipped.isEmpty() && copied.movedHere.isEmpty());
 
+        // A song that was moved and edited at once is not found again, but its name is worth a hint.
+        const SyncPlan edited = compareFolders({{"New/a.mp3", {9, t}}, {"cover.jpg", {5, t}}}, {{"a.mp3", theirs(1)}, {"A/cover.jpg", {6, p}}, {"B/cover.jpg", {7, p}}},
+                                               {{"a.mp3", known(1)}}, {});
+        QCOMPARE(paths(edited.toPhone), QStringList({"New/a.mp3", "cover.jpg"}));
+        QCOMPARE(edited.toPhone[0].namesake, QString("a.mp3"));
+        QCOMPARE(edited.toPhone[1].namesake, QString()); // there are more of them
+        QCOMPARE(paths(edited.goneHere), QStringList({"a.mp3"}));
+        QCOMPARE(edited.goneHere[0].namesake, QString("New/a.mp3"));
+
         BothSides sides{computer, phone};
         Edits moved = edits;
         applyMoves({.here = {{"a.mp3", "B/a.mp3"}}, .inPhone = {{"c.mp3", "D/c.mp3"}}}, sides, moved);

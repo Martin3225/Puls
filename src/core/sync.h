@@ -66,6 +66,7 @@ struct SyncItem
     QString to; // on the other side, where the folders may be spelled differently
     qint64 size = 0;
     qint64 time = 0; // which the file used to have on the computer, if it returns there
+    QString namesake; // a file of the same name in another folder of the side that lacks this one
     // Only for files that differ. `path` and `size` are those of the computer.
     qint64 otherSize = 0;
     int newer = 0; // 1: the version of the computer, -1: that of the phone, 0: nobody knows

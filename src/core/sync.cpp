@@ -408,6 +408,23 @@ SyncPlan compareFolders(const Listing &computer, const Listing &phone, const Man
         }
     }
 
+    // A song that was moved and edited at once is not recognised, only its name can give it away. Many
+    // files of one name say nothing.
+    const auto findNamesakes = [](QList<SyncItem> &items, const Listing &others) {
+        QHash<QString, QString> places;
+        for (auto file = others.cbegin(); file != others.cend() && !items.isEmpty(); ++file) {
+            const QString name = nameKey(Files::fileName(file.key()));
+            places[name] = places.contains(name) ? QString() : file.key();
+        }
+        for (SyncItem &item : items) {
+            item.namesake = places.value(nameKey(Files::fileName(item.path)));
+        }
+    };
+    findNamesakes(plan.toPhone, phone);
+    findNamesakes(plan.goneThere, phone);
+    findNamesakes(plan.toComputer, computer);
+    findNamesakes(plan.goneHere, computer);
+
     const auto byPath = [](const auto &a, const auto &b) { return a.path < b.path; };
     for (QList<SyncItem> *items : {&plan.toPhone, &plan.toComputer, &plan.changedHere, &plan.changedThere, &plan.goneHere, &plan.goneThere, &plan.different}) {
         std::sort(items->begin(), items->end(), byPath);
