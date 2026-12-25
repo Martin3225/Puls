@@ -8,6 +8,8 @@ DropMenu {
 
     property double trackId: 0
     property var song: ({})
+    property bool videoOn: false
+    readonly property bool playing: trackId === Player.trackId
     readonly property bool guest: song.guest ?? false // what belongs to the library makes no sense for it
 
     signal editRequested(double track)
@@ -99,9 +101,12 @@ DropMenu {
     }
     DropMenu.Line {}
     MenuEntry {
-        text: qsTr("Play the video")
+        readonly property bool shown: root.playing && root.videoOn
+
+        text: shown ? qsTr("Turn off the video") : qsTr("Play the video")
         iconName: "video"
-        enabled: !!root.song.youtubeId
+        hint: root.playing ? "V" : ""
+        enabled: shown || !!root.song.youtubeId
         onTriggered: root.videoRequested(root.trackId)
     }
     MenuEntry {

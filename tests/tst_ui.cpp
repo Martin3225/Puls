@@ -171,6 +171,17 @@ private:
         }
         return nullptr;
     }
+    // The menu of the song under the right button.
+    bool openMenu(const QQuickItem *item)
+    {
+        if (!item) {
+            return false;
+        }
+        QTest::mouseClick(m_window, Qt::RightButton, {}, centre(item));
+        const bool open = QTest::qWaitFor([this] { return find("Show the file in its folder") != nullptr; }, 3000);
+        QTest::qWait(300);
+        return open;
+    }
     // What scrolls around an item.
     static QQuickItem *scrolled(QQuickItem *item)
     {
@@ -700,8 +711,7 @@ private slots:
         QTest::mouseMove(m_window, QPoint(900, 100));
         QVERIFY(cover());
         const QPoint middle = centre(cover());
-        QTest::mouseClick(m_window, Qt::RightButton, {}, middle);
-        QTRY_VERIFY(find("Show the file in its folder"));
+        QVERIFY(openMenu(cover()));
         QVERIFY(!find("Back (Esc)"));
         picture("52-menu-of-the-cover");
         QTest::keyClick(m_window, Qt::Key_Escape);
@@ -1010,13 +1020,14 @@ private slots:
         const QList<qint64> songs = offerFilm(offer, "640x360", 30);
         QCOMPARE(songs.size(), 2);
         m_services->player.playTracks(songs, 0);
-        QVERIFY(click("Play the video (V)"));
+        QTest::qWait(300);
+        QVERIFY(openMenu(cover()));
+        QVERIFY(click("Play the video"));
         QTRY_COMPARE(films().size(), 1);
         QQuickItem *film = films().constFirst();
         QTRY_VERIFY2_WITH_TIMEOUT(film->property("ready").toBool(), qPrintable(film->property("error").toString()), 15000);
         QTest::qWait(500);
         QVERIFY(!find("Back (Esc)")); // no other view
-        QVERIFY(find("Turn off the video (V)"));
         const double left = film->mapToScene({0, 0}).x();
         QVERIFY(left > m_window->width() / 2.0);
         const double small = film->width();
@@ -1045,10 +1056,20 @@ private slots:
         };
         QTRY_VERIFY(paused());
         picture("62-video-narrow");
+        // For the menu that is no video to turn off: it shows the page with it.
+        for (QObject *menu : m_window->findChildren<QObject *>()) {
+            if (menu->property("videoOn").isValid()) {
+                QVERIFY(!menu->property("videoOn").toBool());
+                QMetaObject::invokeMethod(menu, "videoRequested", Q_ARG(double, static_cast<double>(m_services->player.trackId())));
+            }
+        }
+        QTRY_VERIFY(film->isVisible() && !paused());
+        QCOMPARE(films(), QList{film});
         m_window->resize(1180, 740);
         QTRY_VERIFY(!paused());
         QTest::qWait(500);
-        QTest::keyClick(m_window, Qt::Key_V);
+        QVERIFY(openMenu(film));
+        QVERIFY(click("Turn off the video"));
         QTRY_VERIFY(films().isEmpty());
         QTest::qWait(500);
         QVERIFY(wrongPicture().isEmpty());
@@ -1132,8 +1153,7 @@ private slots:
 
     void menuAndLink()
     {
-        QVERIFY(click("More options"));
-        QTest::qWait(300);
+        QVERIFY(openMenu(cover()));
         picture("10-menu");
         m_services->settings.setColours(1);
         QTest::qWait(200);
@@ -1177,9 +1197,8 @@ private slots:
         QCOMPARE(m_services->queue.count(), songs + 1);
         QCOMPARE(m_services->queue.nextTrack(), next);
         QTRY_VERIFY(m_services->player.position() > 0.2);
-        QVERIFY(!find("Favourite"));
-        QVERIFY(click("More options"));
-        QTest::qWait(300);
+        QVERIFY(openMenu(cover()));
+        QVERIFY(!find("Add to favourites") && !find("Remove from favourites"));
         picture("46-guest-menu");
         QTest::keyClick(m_window, Qt::Key_Escape);
         QTest::qWait(300);
@@ -1187,7 +1206,10 @@ private slots:
         // A song of the library stays a song of the library.
         drop({QUrl::fromLocalFile(m_services->library.absolutePath(known))});
         QTRY_COMPARE(m_services->player.trackId(), known.id);
-        QTRY_VERIFY(find("Favourite") || find("Remove from favourites"));
+        QVERIFY(openMenu(cover()));
+        QVERIFY(find("Add to favourites") || find("Remove from favourites"));
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTest::qWait(300);
 
         QSignalSpy toast(&m_services->app, &App::toast);
         drop({QUrl::fromLocalFile(folder.path() + "/nic.txt")});
@@ -1890,7 +1912,7 @@ private slots:
             turnWheel(-120, {500, 600});
         };
         measure("songs with a cover, scrolling", 4000, wheel);
-        QVERIFY(click("Play the video (V)"));
+        QTest::keyClick(m_window, Qt::Key_V);
         QTRY_COMPARE(films().size(), 1);
         QTRY_VERIFY_WITH_TIMEOUT(films().constFirst()->property("ready").toBool(), 15000);
         QTest::qWait(1500);
