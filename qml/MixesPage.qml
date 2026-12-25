@@ -61,6 +61,7 @@ Item {
                 anchors.rightMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
                 text: Library.analysisTotal > 0 ? qsTr("Stop") : qsTr("Measure")
+                visible: !Settings.autoAnalysis || Library.analysisTotal === 0
                 onClicked: Library.analysisTotal > 0 ? Library.cancelAnalysis() : Library.analyseEverything()
             }
         }

@@ -89,7 +89,19 @@ ScrollPage {
             PillButton {
                 text: Library.analysisTotal > 0 ? qsTr("Stop") : qsTr("Measure all")
                 enabled: Library.analysisTotal > 0 || Library.unanalysed > 0
+                visible: !Settings.autoAnalysis
                 onClicked: Library.analysisTotal > 0 ? Library.cancelAnalysis() : Library.analyseEverything()
+            }
+        }
+        SettingRow {
+            title: qsTr("Measure songs automatically")
+            note: qsTr("New songs are measured as soon as they appear, in the background and at the lowest priority")
+
+            Toggle {
+                name: qsTr("Measure songs automatically")
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Settings.autoAnalysis
+                onToggled: checked => Settings.autoAnalysis = checked
             }
         }
     }

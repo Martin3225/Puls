@@ -1701,6 +1701,14 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Změřit všechny</translation>
     </message>
     <message>
+        <source>Measure songs automatically</source>
+        <translation>Měřit skladby automaticky</translation>
+    </message>
+    <message>
+        <source>New songs are measured as soon as they appear, in the background and at the lowest priority</source>
+        <translation>Nové skladby se změří hned, jak se objeví, na pozadí a s nejnižší prioritou</translation>
+    </message>
+    <message>
         <source>Downloads and video</source>
         <translation>Stahování a video</translation>
     </message>

@@ -837,6 +837,37 @@ private slots:
         QVERIFY(quiet > 1.0);
         QVERIFY(quiet * fixture.byPath("quiet.m4a")->peak <= 1.0);
     }
+
+    void measuringWhatIsNotThere()
+    {
+        Fixture fixture;
+        makeSong(fixture.root + "/a.m4a");
+        makeSong(fixture.root + "/b.m4a");
+        fixture.scan();
+        QVERIFY(QFile::rename(fixture.root + "/a.m4a", fixture.folder.filePath("a.m4a")));
+        QSignalSpy measured(fixture.library.get(), &Library::trackAnalysed);
+        fixture.library->analyseEverything();
+        QCOMPARE(fixture.library->analysisTotal(), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.library->analysisTotal(), 0, 10000);
+        QCOMPARE(measured.count(), 1);
+        QCOMPARE(fixture.library->unanalysed(), 1);
+
+        QVERIFY(QFile::rename(fixture.folder.filePath("a.m4a"), fixture.root + "/a.m4a"));
+        QFile broken(fixture.root + "/b.m4a");
+        QVERIFY(broken.open(QIODevice::ReadWrite) && broken.resize(200));
+        broken.close();
+        fixture.library->analyseEverything();
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.library->unanalysed(), 0, 10000);
+
+        // The whole folder away: there is nothing to measure at all.
+        makeSong(fixture.root + "/c.m4a", {}, 5.0);
+        fixture.scan();
+        QCOMPARE(fixture.library->unanalysed(), 1);
+        QVERIFY(QDir().rename(fixture.root, fixture.root + "-away"));
+        QTRY_VERIFY_WITH_TIMEOUT(!fixture.library->isAvailable(), 8000);
+        fixture.library->analyseEverything();
+        QCOMPARE(fixture.library->analysisTotal(), 0);
+    }
 };
 
 QTEST_GUILESS_MAIN(LibraryTest)

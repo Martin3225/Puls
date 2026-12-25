@@ -47,6 +47,7 @@ class Settings : public QObject
     PULS_SETTING(double, volume, setVolume, 1.0)
     PULS_SETTING(double, crossfade, setCrossfade, 4.0)
     PULS_SETTING(bool, levelling, setLevelling, true)
+    PULS_SETTING(bool, autoAnalysis, setAutoAnalysis, false) // songs are measured as soon as they appear
     PULS_SETTING(bool, equalizer, setEqualizer, false)
     PULS_SETTING(QString, equalizerProfile, setEqualizerProfile, QString())
     PULS_SETTING(QStringList, equalizerGains, setEqualizerGains, QStringList()) // only when they differ from the profile

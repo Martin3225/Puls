@@ -27,7 +27,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 - **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
 - **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
 - **Statistiky:** počítají se od prvního spuštění. Jako přehrání platí aspoň polovina skladby nebo čtyři minuty.
-- **Mixy:** čistá náhoda, podle nálady, podle poslechu a vlastní pravidla.
+- **Mixy:** čistá náhoda, podle nálady, podle poslechu a vlastní pravidla. Nálady potřebují, aby byly skladby změřené; měření spustíš sám, nebo ho v Nastavení v části Knihovna necháš na Pulsu, ať změří každou novou skladbu.
 - **Telefon:** obousměrná synchronizace přes KDE Connect a rsync. Nejdřív ukáže, co se bude dít, a nic nemaže, dokud si to nevybereš a nepotvrdíš. Když se skladba změnila na obou stranách, zeptá se, která verze platí. Když má každá strana skladby v jiných složkách, vybereš, čí uspořádání je správné, a druhá strana se srovná podle něj. Co je jen na jedné straně, jde místo zkopírování smazat. Každou volbu jde udělat pro všechny skladby naráz, nebo kliknutím jen pro jednu. Hudba může být ve vnitřním úložišti i na paměťové kartě. Složka se jmenuje podle té v počítači (`Music/Hudba`), dokud nezadáš jinou, a když v telefonu chybí, Puls ji na požádání vytvoří.
 
 ## Zásady, které hlídají testy

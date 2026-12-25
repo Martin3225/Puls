@@ -97,6 +97,16 @@ private:
         QTest::qWait(60);
         return true;
     }
+    // The switch itself, the line around it has the same name.
+    bool toggle(const QString &name)
+    {
+        const QQuickItem *item = find(name, {"name"}, m_window->contentItem());
+        if (item) {
+            QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(item));
+            QTest::qWait(60);
+        }
+        return item != nullptr;
+    }
     void play()
     {
         if (m_services->player.trackId() == 0) {
@@ -1388,6 +1398,44 @@ private slots:
         QCOMPARE(m_services->mixes.nameOf(key), QString());
         m_services->mixes.playSimilar(static_cast<double>(m_services->player.trackId()));
         QVERIFY(m_services->queue.size() > 1 && m_services->player.isPlaying());
+        QVERIFY(click("Songs"));
+    }
+
+    void measuringByItself()
+    {
+        Library &library = m_services->library;
+        QTRY_COMPARE_WITH_TIMEOUT(library.analysisTotal(), 0, 20000); // a song that plays is measured, too
+        QVERIFY(library.unanalysed() > 4);
+        QVERIFY(click("Settings"));
+        QTest::qWait(300);
+        QVERIFY(find("Measure all"));
+        QVERIFY(toggle("Measure songs automatically"));
+        QVERIFY(m_services->settings.autoAnalysis());
+        QVERIFY(library.analysisTotal() > 4);
+        QTest::qWait(300);
+        QVERIFY(!find("Measure all") && !find("Stop"));
+        picture("47-measuring");
+        QVERIFY(click("Mixes"));
+        QTest::qWait(300);
+        QVERIFY(!find("Stop"));
+        QVERIFY(click("Settings"));
+        QVERIFY(toggle("Measure songs automatically"));
+        QVERIFY(library.analysisTotal() - library.analysed() <= 2); // what has been begun
+        QTRY_COMPARE_WITH_TIMEOUT(library.analysisTotal(), 0, 20000);
+        QVERIFY(find("Measure all"));
+
+        // A song that appears in the folder is measured without anybody asking.
+        m_services->settings.setAutoAnalysis(true);
+        library.cancelAnalysis();
+        QTRY_COMPARE_WITH_TIMEOUT(library.analysisTotal(), 0, 20000);
+        const Track &some = library.tracks().front();
+        const QString added = "Added just now." + some.path.section('.', -1);
+        QVERIFY(QFile::copy(library.absolutePath(some), library.root() + '/' + added));
+        QTRY_VERIFY_WITH_TIMEOUT(library.findByPath(added) && library.findByPath(added)->analysis > 0, 20000);
+        m_services->settings.setAutoAnalysis(false);
+        QVERIFY(QFile::remove(library.root() + '/' + added));
+        QTRY_VERIFY_WITH_TIMEOUT(!library.findByPath(added), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(library.analysisTotal(), 0, 20000);
         QVERIFY(click("Songs"));
     }
 

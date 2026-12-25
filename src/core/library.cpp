@@ -578,6 +578,9 @@ void Library::analyse(qint64 id)
 
 void Library::analyseEverything()
 {
+    if (!m_available) {
+        return;
+    }
     QList<const Track *> wanted;
     for (const Track &track : m_tracks) {
         if (!track.missing && track.analysis != kAnalysisVersion && !m_analysisRunning.contains(track.id)
@@ -615,17 +618,19 @@ void Library::analyseNext()
     m_analysisPool.start([self = QPointer<Library>(this), cancelled = m_analysisCancelled, id, file] {
         setpriority(PRIO_PROCESS, static_cast<id_t>(::gettid()), 19); // on Linux this is only this thread
         const auto analysis = analyseSound(file, *cancelled);
+        // A broken file is not worth another try, one whose disk has just been taken away is.
+        const bool gone = !analysis && ::access(file.c_str(), F_OK) != 0;
         if (!cancelled->load()) {
-            QMetaObject::invokeMethod(self, [self, id, analysis] { self->finishAnalysis(id, analysis); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(self, [self, id, analysis, gone] { self->finishAnalysis(id, analysis, gone); }, Qt::QueuedConnection);
         }
     });
 }
 
-void Library::finishAnalysis(qint64 id, const std::optional<SoundAnalysis> &analysis)
+void Library::finishAnalysis(qint64 id, const std::optional<SoundAnalysis> &analysis, bool gone)
 {
     m_analysisRunning.remove(id);
     ++m_analysisDone;
-    if (Track *track = find(id)) {
+    if (Track *track = gone ? nullptr : find(id)) {
         const SoundAnalysis found = analysis.value_or(SoundAnalysis{});
         track->analysis = kAnalysisVersion;
         track->loudness = found.loudness;

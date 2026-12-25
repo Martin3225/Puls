@@ -88,6 +88,16 @@ Services::Services()
     QObject::connect(&library, &Library::guestsChanged, &player, updateFiles);
     QObject::connect(&library, &Library::trackChanged, &player, &Player::refreshTrack);
     QObject::connect(&library, &Library::trackAnalysed, &player, &Player::refreshTrack);
+    const auto measure = [this] {
+        if (settings.autoAnalysis()) {
+            library.analyseEverything();
+        }
+    };
+    QObject::connect(&library, &Library::scanFinished, &library, measure);
+    QObject::connect(&settings, &Settings::autoAnalysisChanged, &library, [this, measure] {
+        library.cancelAnalysis();
+        measure();
+    });
     QObject::connect(&player, &Player::heard, &library, &Library::addPlay);
     // The play button or a media key before anything has been chosen.
     QObject::connect(&player, &Player::nothingQueued, &library, [this] {

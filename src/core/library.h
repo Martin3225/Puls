@@ -130,7 +130,7 @@ private:
     Track *find(qint64 id);
     QString rereadTags(qint64 id);
     void analyseNext();
-    void finishAnalysis(qint64 id, const std::optional<SoundAnalysis> &analysis);
+    void finishAnalysis(qint64 id, const std::optional<SoundAnalysis> &analysis, bool gone);
 
     Database &m_database;
     QString m_root;
