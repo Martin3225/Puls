@@ -151,6 +151,16 @@ private:
         }
         return nullptr;
     }
+    // The large one beside the list.
+    QQuickItem *cover() const
+    {
+        for (QQuickItem *item : having("shownHeight", m_window->contentItem())) {
+            if (item->isVisible() && item->opacity() > 0.0) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
     // What scrolls around an item.
     static QQuickItem *scrolled(QQuickItem *item)
     {
@@ -220,11 +230,13 @@ private:
     {
         return QCoreApplication::applicationDirPath() + "/mouse";
     }
-    bool turnRealWheel(const QPoint &place, int angle, int times)
+    bool turnRealWheel(const QPoint &place, int angle, int times) { return useRealMouse(place, QString::number(angle), times); }
+    bool clickReally(const QPoint &place, const QString &button) { return useRealMouse(place, button, 1); }
+    bool useRealMouse(const QPoint &place, const QString &action, int times)
     {
         QProcess process;
         process.setProcessChannelMode(QProcess::ForwardedChannels);
-        process.start(mouse(), {QString::number(place.x()), QString::number(place.y()), QString::number(angle), QString::number(times), "8"});
+        process.start(mouse(), {QString::number(place.x()), QString::number(place.y()), action, QString::number(times), "8"});
         return QTest::qWaitFor([&] { return process.state() == QProcess::NotRunning; }, 10000) && process.exitCode() == 0;
     }
     // What stands in the text box that has the keyboard.
@@ -629,6 +641,69 @@ private slots:
         QTRY_VERIFY(!named("Night listening"));
     }
 
+    // The icon alone is enough to turn the equalizer on and off and to go through the profiles.
+    void equalizerByTheMouse()
+    {
+        play();
+        Settings &settings = m_services->settings;
+        SoundSettings &sound = m_services->sound;
+        sound.choose("flat");
+        const QQuickItem *button = find("Equalizer and effects (E)");
+        QVERIFY(button);
+        const QPoint icon = centre(button);
+        turnWheel(-120, icon);
+        QCOMPARE(sound.profile(), QString("flat")); // it is off, so nobody would hear the difference
+        QTest::mouseClick(m_window, Qt::MiddleButton, {}, icon);
+        QVERIFY(settings.equalizer());
+        QVERIFY(find("Equalizer: Flat (E)"));
+        turnWheel(-240, icon);
+        QCOMPARE(sound.profile(), QString("peace-150-vocals"));
+        QVERIFY(sound.isActive());
+        QVERIFY(find("Equalizer: 150 Hz Vocals (Peace) (E)"));
+        turnWheel(120, icon);
+        QCOMPARE(sound.profile(), QString("peace-vocal-boost"));
+        turnWheel(1200, icon);
+        QCOMPARE(sound.profile(), QString("flat")); // the first one is the end
+        turnWheel(-12000, icon);
+        QCOMPARE(sound.profile(), QString("small-speakers"));
+        QTest::mousePress(m_window, Qt::MiddleButton, {}, icon);
+        turnWheel(120, icon); // a slip of the finger
+        QTest::mouseRelease(m_window, Qt::MiddleButton, {}, icon);
+        QCOMPARE(sound.profile(), QString("small-speakers"));
+        QVERIFY(!settings.equalizer() && !sound.isActive());
+        QTest::mouseClick(m_window, Qt::MiddleButton, {}, icon);
+        QVERIFY(settings.equalizer());
+        sound.setGain(0, 5.0);
+        turnWheel(120, icon); // would lose what has not been saved
+        QCOMPARE(sound.profile(), QString("small-speakers"));
+        QCOMPARE(sound.gains()[0], 5.0);
+        QVERIFY(find("Equalizer: Small speakers, not saved (E)"));
+        QVERIFY(!find("Night listening")); // none of this has opened the dialog
+        sound.choose("flat");
+        settings.setEqualizer(false);
+    }
+
+    // The right button opens the menu of the song also on its cover, the left one still the stage.
+    void menuOfTheCover()
+    {
+        play();
+        QTest::mouseMove(m_window, QPoint(900, 100));
+        QVERIFY(cover());
+        const QPoint middle = centre(cover());
+        QTest::mouseClick(m_window, Qt::RightButton, {}, middle);
+        QTRY_VERIFY(find("Show the file in its folder"));
+        QVERIFY(!find("Back (Esc)"));
+        picture("52-menu-of-the-cover");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!find("Show the file in its folder"));
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, middle);
+        QTRY_VERIFY(find("Back (Esc)"));
+        QTest::qWait(400);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!find("Back (Esc)"));
+        QTest::qWait(400);
+    }
+
     // Fingers move the list by exactly as much as they move themselves.
     void touchpad()
     {
@@ -685,6 +760,22 @@ private slots:
         QCOMPARE(m_services->settings.volume(), 0.8);
         QVERIFY(turnRealWheel(centre(button), 15, 32));
         QCOMPARE(m_services->settings.volume(), 1.0);
+
+        play();
+        SoundSettings &sound = m_services->sound;
+        sound.choose("flat");
+        const QPoint equalizer = centre(find("Equalizer and effects (E)"));
+        QVERIFY(clickReally(equalizer, "middle"));
+        QTRY_VERIFY(m_services->settings.equalizer());
+        QVERIFY(turnRealWheel(equalizer, -120, 2));
+        QCOMPARE(sound.profile(), QString("peace-150-vocals"));
+        QVERIFY(clickReally(equalizer, "middle"));
+        QTRY_VERIFY(!m_services->settings.equalizer());
+        sound.choose("flat");
+        QVERIFY(clickReally(centre(cover()), "right"));
+        QTRY_VERIFY(find("Show the file in its folder"));
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!find("Show the file in its folder"));
     }
 
     // The cover moves with the bass by fractions of a pixel, and its straight edges must do the same.
@@ -865,7 +956,9 @@ private slots:
         }
         QVERIFY(tracks.size() > 25);
         m_services->player.playTracks(tracks, 2);
-        QVERIFY(click("Queue"));
+        const Track *following = m_services->library.track(m_services->queue.nextTrack());
+        QVERIFY(following);
+        QVERIFY(click("Next: " + following->shownTitle())); // leads to the queue
         const auto place = [this] { // of the current row, below the top of the list
             const QQuickItem *view = list();
             return view->property("originY").toDouble() + m_services->queue.currentIndex() * 62 - view->property("contentY").toDouble();

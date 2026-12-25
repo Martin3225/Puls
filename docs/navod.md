@@ -22,7 +22,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 
 - **Přehrávání:** prolínání 0 až 12 s, bez mezer mezi skladbami, stejná hlasitost všech skladeb, fronta přesně v pořadí, v jakém bude hrát.
 - **Soubory odjinud:** hudbu jde otevřít ze správce souborů (Otevřít v…), přetáhnout do okna nebo předat příkazem `puls soubor`, i celou složku. Zahraje se hned a fronta pokračuje po ní. Co není ve složce s hudbou, to se nikam nezapisuje: ani do knihovny, ani do statistik.
-- **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou vedle hlasitosti nebo v nastavení. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
+- **Ekvalizér a efekty:** po instalaci vypnuté, zapíná se klávesou E, ikonou naproti hlasitosti nebo v nastavení. Prostřední tlačítko myši na ikoně ekvalizér zapne a vypne; když je zapnutý, kolečko nad ikonou přepíná profily. Posuvníky, které jsi posunul a neuložil, zůstanou, jak jsou. Hotové profily i vlastní, ke každému křivka toho, co se zvukem opravdu dělá. K tomu šířka sterea, dozvuk místnosti, sluchátka jako reproduktory a noční poslech. Hudba hraje pořád stejně nahlas: hlasitost se měří před úpravou a po ní tak, jak ji vnímá ucho (BS.1770), a rozdíl se průběžně vrací. Předzesílení se proto nenastavuje.
 - **Knihovna:** složky fungují jako playlisty. Výchozí řazení je podle času změny souboru, nejnovější nahoře. Hledání se ukáže po Ctrl+F a zavře klávesou Esc. Řazení a přepnutí na seznam nebo obaly je v nabídce vpravo od záložek.
 - **Video:** u skladeb, které mají v metadatech odkaz na YouTube nebo aspoň adresu náhledu, přehraje obraz přímo na místě obalu. Kliknutím na něj se zvětší na celé okno. Zvuk je vždycky ze souboru na disku.
 - **Stahování:** vlož odkaz na video nebo playlist (Ctrl+V kdekoliv v okně). Uloží se m4a s celým náhledem, názvem, interpretem, popisem a odkazem. Co už v knihovně je, to se přeskočí: pozná se to podle odkazu, a když chybí, podle názvu a délky.
@@ -52,6 +52,8 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+F | hledat |
 | Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
 | E | ekvalizér a efekty |
+| prostřední tlačítko, kolečko nad ikonou ekvalizéru | zapnout a vypnout ekvalizér, předchozí a další profil |
+| pravé tlačítko na skladbě nebo na obalu | nabídka skladby |
 | F, V, F11 | vizualizace, video, celá obrazovka |
 | Esc | zpět |
 | Ctrl+, | nastavení |

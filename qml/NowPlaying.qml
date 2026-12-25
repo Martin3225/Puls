@@ -103,12 +103,20 @@ Item {
                 anchors.fill: cover
             }
             MouseArea {
+                id: picture
+
                 anchors.centerIn: parent
                 width: cover.covered ? root.film.width : cover.shownWidth
                 height: cover.covered ? root.film.height : cover.shownHeight
                 cursorShape: Qt.PointingHandCursor
                 enabled: !root.empty
-                onClicked: root.stageRequested(root.video && !!root.song.youtubeId)
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: event => {
+                    if (event.button === Qt.RightButton)
+                        root.menu.openAt(Player.trackId, picture, event.x, event.y);
+                    else
+                        root.stageRequested(root.video && !!root.song.youtubeId);
+                }
             }
             Rectangle {
                 id: notice
@@ -321,22 +329,18 @@ Item {
             spacing: 4
 
             VolumeButton {}
-            IconButton {
-                icon: "equalizer"
-                checked: SoundSettings.active
-                color: checked ? Theme.accent : Theme.text
-                tip: qsTr("Equalizer and effects (E)")
-                onClicked: root.soundRequested()
-            }
             Item {
-                id: upNext
+                id: upNext // and the way to the queue
 
                 readonly property var song: App.details(Queue.nextTrack)
 
                 Layout.fillWidth: true
                 implicitHeight: 38
-                opacity: !root.empty && song.title ? 1 : 0
-                enabled: opacity > 0
+                opacity: root.empty ? 0 : 1
+                enabled: !root.empty
+                Accessible.role: Accessible.Button
+                Accessible.name: nextText.text
+                Accessible.onPressAction: root.queueRequested()
 
                 Rectangle {
                     anchors.fill: parent
@@ -345,11 +349,13 @@ Item {
                     opacity: nextMouse.containsMouse ? 1 : 0
                 }
                 Label {
+                    id: nextText
+
                     anchors.fill: parent
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Next: %1").arg(upNext.song.title ?? "")
+                    text: upNext.song.title ? qsTr("Next: %1").arg(upNext.song.title) : qsTr("Queue")
                     color: Theme.dim
                     font.pixelSize: 13
                 }
@@ -361,11 +367,17 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.queueRequested()
                 }
+                Loader {
+                    active: nextMouse.containsMouse && !!upNext.song.title
+                    sourceComponent: Tip {
+                        parent: upNext
+                        text: qsTr("Show the queue")
+                        visible: nextMouse.containsMouse && !nextMouse.pressed
+                    }
+                }
             }
-            IconButton {
-                icon: "queue"
-                tip: qsTr("Queue")
-                onClicked: root.queueRequested()
+            EqualizerButton {
+                onClicked: root.soundRequested()
             }
         }
     }

@@ -144,6 +144,21 @@
     </message>
 </context>
 <context>
+    <name>EqualizerButton</name>
+    <message>
+        <source>Equalizer and effects (E)</source>
+        <translation>Ekvalizér a efekty (E)</translation>
+    </message>
+    <message>
+        <source>Equalizer: %1, not saved (E)</source>
+        <translation>Ekvalizér: %1, neuloženo (E)</translation>
+    </message>
+    <message>
+        <source>Equalizer: %1 (E)</source>
+        <translation>Ekvalizér: %1 (E)</translation>
+    </message>
+</context>
+<context>
     <name>GroupsPage</name>
     <message>
         <source>Search folders</source>
@@ -652,8 +667,8 @@
         <translation>Neopakovat</translation>
     </message>
     <message>
-        <source>Equalizer and effects (E)</source>
-        <translation>Ekvalizér a efekty (E)</translation>
+        <source>Show the queue</source>
+        <translation>Zobrazit frontu</translation>
     </message>
     <message>
         <source>Next: %1</source>

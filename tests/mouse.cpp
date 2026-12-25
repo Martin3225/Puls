@@ -1,5 +1,6 @@
-// A mouse whose wheel is turned: mouse <x> <y> <angle> <times> <pause>. It is plugged into the KWin on
-// this message bus, so the events arrive in the window exactly as those of a real mouse do.
+// A mouse whose wheel is turned: mouse <x> <y> <angle> <times> <pause>, or whose button is clicked, with
+// "middle" or "right" for the angle. It is plugged into the KWin on this message bus, so the events
+// arrive in the window exactly as those of a real mouse do.
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -7,6 +8,7 @@
 #include <QElapsedTimer>
 
 #include <libei.h>
+#include <linux/input-event-codes.h>
 #include <poll.h>
 #include <unistd.h>
 
@@ -33,6 +35,7 @@ int main(int argc, char **argv)
 
     ei_device *pointer = nullptr;
     ei_device *wheel = nullptr;
+    ei_device *buttons = nullptr;
     const auto wait = [&](int milliseconds) {
         QElapsedTimer timer;
         timer.start();
@@ -42,19 +45,20 @@ int main(int argc, char **argv)
             ei_dispatch(context.get());
             while (ei_event *event = ei_get_event(context.get())) {
                 if (ei_event_get_type(event) == EI_EVENT_SEAT_ADDED) {
-                    ei_seat_bind_capabilities(ei_event_get_seat(event), EI_DEVICE_CAP_POINTER_ABSOLUTE, EI_DEVICE_CAP_SCROLL, nullptr);
+                    ei_seat_bind_capabilities(ei_event_get_seat(event), EI_DEVICE_CAP_POINTER_ABSOLUTE, EI_DEVICE_CAP_SCROLL, EI_DEVICE_CAP_BUTTON, nullptr);
                 } else if (ei_event_get_type(event) == EI_EVENT_DEVICE_RESUMED) {
                     ei_device *device = ei_event_get_device(event);
                     ei_device_start_emulating(device, 1);
                     pointer = ei_device_has_capability(device, EI_DEVICE_CAP_POINTER_ABSOLUTE) ? device : pointer;
                     wheel = ei_device_has_capability(device, EI_DEVICE_CAP_SCROLL) ? device : wheel;
+                    buttons = ei_device_has_capability(device, EI_DEVICE_CAP_BUTTON) ? device : buttons;
                 }
                 ei_event_unref(event);
             }
         } while (timer.elapsed() < milliseconds);
     };
     wait(300);
-    if (!pointer || !wheel) {
+    if (!pointer || !wheel || !buttons) {
         qCritical("KWin offers no pointer");
         return 1;
     }
@@ -63,7 +67,17 @@ int main(int argc, char **argv)
         ei_device_frame(pointer, ei_now(context.get()));
         wait(20);
     }
+    const QByteArrayView action(argv[3]);
+    const bool clicks = action == "middle" || action == "right";
     for (int i = 0; i < atoi(argv[4]); ++i) {
+        if (clicks) {
+            for (const bool down : {true, false}) {
+                ei_device_button_button(buttons, action == "middle" ? BTN_MIDDLE : BTN_RIGHT, down);
+                ei_device_frame(buttons, ei_now(context.get()));
+                wait(atoi(argv[5]));
+            }
+            continue;
+        }
         ei_device_scroll_discrete(wheel, 0, -atoi(argv[3])); // up is positive in Qt, negative here
         ei_device_frame(wheel, ei_now(context.get()));
         wait(atoi(argv[5]));
