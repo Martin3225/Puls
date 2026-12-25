@@ -12,6 +12,7 @@ Item {
     required property bool favorite
     readonly property bool current: trackId === Player.trackId
     property SongsView view
+    readonly property bool marked: trackId === view?.marked
 
     width: GridView.view?.cellWidth ?? 0
     height: GridView.view?.cellHeight ?? 0
@@ -25,8 +26,10 @@ Item {
         anchors.fill: parent
         anchors.margins: 2
         radius: 16
-        color: root.current ? Theme.accent : Theme.text
-        opacity: root.current ? 0.16 : hover.hovered ? 0.08 : 0
+        color: root.current ? Qt.alpha(Theme.accent, 0.16) : Qt.alpha(Theme.text, 0.08)
+        border.width: root.marked ? 2 : 0
+        border.color: Theme.accent
+        visible: root.current || root.marked || hover.hovered
     }
     Thumb {
         id: thumb

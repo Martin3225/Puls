@@ -50,7 +50,7 @@ Item {
         id: header
 
         flick: view.flick
-        pinned: find.text !== "" || viewButton.choosing
+        pinned: find.text !== "" || view.marked > 0 || viewButton.choosing
 
         PageHeader {
             width: parent.width
@@ -84,9 +84,12 @@ Item {
 
             width: parent.width
             placeholderText: root.heading ? qsTr("Search") : qsTr("Search %Ln song(s)", "", Library.count)
+            list: view
+            onTextChanged: view.marked = 0
+            onOpenChanged: view.marked = 0
             onAccepted: {
                 if (songs.count > 0)
-                    songs.play(0);
+                    songs.play(Math.max(0, songs.rowOf(view.marked)));
             }
         }
         Rectangle {

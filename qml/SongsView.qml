@@ -13,7 +13,9 @@ Item {
     property string emptyText: qsTr("There is nothing here")
     property real topMargin: 4
     property real covered: 0 // so much of the top is under the header just now
+    property double marked: 0 // the song chosen by the keyboard, 0 when there is none
     readonly property Flickable flick: grid ? tiles.item as Flickable : rows.item as Flickable
+    readonly property SmoothWheel wheel: grid ? (tiles.item as GridView)?.wheel ?? null : (rows.item as ListView)?.wheel ?? null
 
     function activate(row: int, track: double) {
         if (track === Player.trackId)
@@ -34,7 +36,47 @@ Item {
     // Glides to the song that plays.
     function findCurrent() {
         const top = jump.place + (flick?.originY ?? 0) - (flick.height - jump.rowHeight) / 2;
-        (grid ? (tiles.item as GridView)?.wheel : (rows.item as ListView)?.wheel)?.travelTo(top);
+        wheel?.travelTo(top);
+    }
+
+    // The row that a key leads to: up and down by lines, Tab one by one, before the first song to none.
+    function rowAfter(key: int, row: int): int {
+        const last = songs.count - 1;
+        const columns = jump.columns;
+        switch (key) {
+        case Qt.Key_Down:
+            if (row < 0)
+                return 0;
+            return Math.floor(row / columns) < Math.floor(last / columns) ? Math.min(last, row + columns) : row;
+        case Qt.Key_Up:
+            return Math.max(-1, row - columns);
+        case Qt.Key_Tab:
+        case Qt.Key_Right:
+            return Math.min(last, row + 1);
+        case Qt.Key_Backtab:
+            return Math.max(-1, row - 1);
+        default:
+            return Math.max(0, row - 1);
+        }
+    }
+    function mark(row: int) {
+        marked = row < 0 ? 0 : songs.trackAt(row);
+        const top = Math.floor(Math.max(0, row) / jump.columns) * jump.rowHeight + (flick?.originY ?? 0);
+        wheel?.uncover(top - topMargin, top + jump.rowHeight + 12);
+    }
+
+    Keys.onPressed: event => {
+        const row = songs.rowOf(marked);
+        const sideways = event.key === Qt.Key_Left || event.key === Qt.Key_Right; // otherwise they move in the text
+        const known = [Qt.Key_Down, Qt.Key_Up, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key) || sideways && grid && row >= 0;
+        if (!known || songs.count === 0 || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return;
+        if (event.modifiers & Qt.ShiftModifier && event.key !== Qt.Key_Backtab)
+            return;
+        event.accepted = true;
+        const next = rowAfter(event.key, row);
+        if (next !== row)
+            mark(next);
     }
 
     HoverHandler {
@@ -99,6 +141,7 @@ Item {
             model: root.songs
             delegate: SongRow {
                 menu: root.menu
+                marked: trackId === root.marked
                 showPlays: root.showPlays
                 onActivated: root.activate(index, trackId)
             }

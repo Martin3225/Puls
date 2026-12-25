@@ -51,6 +51,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+V | stáhnout odkaz ze schránky |
 | Ctrl+E | upravit metadata |
 | Ctrl+F | hledat |
+| ↓, ↑, Tab, Shift+Tab v hledání | vybrat skladbu, Enter ji přehraje |
 | Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
 | E | ekvalizér a efekty |
 | prostřední tlačítko, kolečko nad ikonou ekvalizéru | zapnout a vypnout ekvalizér, předchozí a další profil |

@@ -19,6 +19,7 @@ Item {
     property bool showDate: true
     property bool movable: false
     property bool played: false
+    property bool marked: false // by the keyboard
 
     signal activated
     signal removeRequested
@@ -40,8 +41,10 @@ Item {
         anchors.topMargin: 1
         anchors.bottomMargin: 1
         radius: 12
-        color: root.current ? Theme.accent : Theme.text
-        opacity: root.current ? 0.16 : hover.hovered ? 0.08 : 0
+        color: root.current ? Qt.alpha(Theme.accent, 0.16) : Qt.alpha(Theme.text, 0.08)
+        border.width: root.marked ? 2 : 0
+        border.color: Theme.accent
+        visible: root.current || root.marked || hover.hovered
     }
     Thumb {
         id: thumb

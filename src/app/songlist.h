@@ -30,7 +30,7 @@ public:
     explicit SongList(QObject *parent = nullptr);
 
     int size() const override { return static_cast<int>(m_ids.size()); }
-    qint64 trackAt(int row) const override { return m_ids.value(row); }
+    Q_INVOKABLE qint64 trackAt(int row) const override { return m_ids.value(row); }
 
     Scope scope() const { return m_scope; }
     void setScope(Scope scope);

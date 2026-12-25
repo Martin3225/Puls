@@ -36,6 +36,17 @@ WheelHandler {
             flick.contentY = place > flick.contentY ? place - farthest : place + farthest;
         glideTo(place);
     }
+    // Goes only as far as it takes to have that part of the list in sight.
+    function uncover(top: real, bottom: real) {
+        const from = glide.running ? goal : flick.contentY;
+        const place = Math.max(Math.min(from, top), bottom - flick.height);
+        if (place === from)
+            return;
+        if (glide.running)
+            glideTo(place);
+        else
+            travelTo(place);
+    }
 
     target: null
     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

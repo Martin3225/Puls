@@ -51,6 +51,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+V | download the link from the clipboard |
 | Ctrl+E | edit metadata |
 | Ctrl+F | search |
+| ↓, ↑, Tab, Shift+Tab in the search | choose a song, Enter plays it |
 | Ctrl+↑, Ctrl+↓, wheel over the volume icon | volume |
 | E | equalizer and effects |
 | middle click, wheel over the equalizer icon | equalizer on and off, previous and next profile |

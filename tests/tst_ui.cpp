@@ -887,6 +887,96 @@ private slots:
         QTRY_VERIFY(m_services->settings.grid());
     }
 
+    // The arrows and Tab choose among the songs while the keyboard stays in the box.
+    void searchByKeyboard()
+    {
+        play();
+        QVERIFY(click("Songs"));
+        const auto page = [this] {
+            for (QQuickItem *item : having("marked", m_window->contentItem())) {
+                if (item->isVisible() && item->property("songs").isValid()) {
+                    return item;
+                }
+            }
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        const auto press = [this](Qt::Key key, int times = 1) {
+            for (int i = 0; i < times; ++i) {
+                QTest::keyClick(m_window, key, key == Qt::Key_Backtab ? Qt::ShiftModifier : Qt::NoModifier);
+            }
+        };
+        for (const bool grid : {true, false}) {
+            m_services->settings.setGrid(grid);
+            QTest::qWait(300);
+            QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+            QTest::keyClick(m_window, 'a');
+            QTest::qWait(300);
+            QQuickItem *view = page();
+            QVERIFY(view);
+            const auto *songs = view->property("songs").value<SongList *>();
+            const auto row = [&] { return songs->rowOf(view->property("marked").toDouble()); };
+            const int columns = grid ? list()->property("columns").toInt() : 1;
+            const int last = static_cast<int>(songs->tracks().size()) - 1;
+            QVERIFY(last > 3 * columns);
+            QCOMPARE(row(), -1);
+            press(Qt::Key_Up);
+            QCOMPARE(row(), -1);
+            press(Qt::Key_Down);
+            QCOMPARE(row(), 0);
+            press(Qt::Key_Down);
+            QCOMPARE(row(), columns);
+            press(Qt::Key_Tab);
+            QCOMPARE(row(), columns + 1);
+            press(Qt::Key_Backtab, 2);
+            QCOMPARE(row(), columns - 1);
+            picture(grid ? "20-search-keys-covers" : "20-search-keys-list");
+            if (grid) {
+                press(Qt::Key_Left);
+                QCOMPARE(row(), columns - 2);
+                press(Qt::Key_Right);
+                QCOMPARE(row(), columns - 1);
+            }
+            press(Qt::Key_Down, last + 5);
+            QVERIFY(row() / columns == last / columns);
+            press(Qt::Key_Tab, columns);
+            QCOMPARE(row(), last);
+            QTest::qWait(900);
+            // The song that is marked can be seen whole and the box did not leave.
+            const auto inSight = [&] {
+                const double height = grid ? list()->property("cellHeight").toDouble() : 62.0;
+                const double top = row() / columns * height + list()->property("originY").toDouble() - list()->property("contentY").toDouble();
+                return top >= view->property("covered").toDouble() - 1.0 && top + height <= list()->height() + 1.0;
+            };
+            QVERIFY(inSight());
+            QCOMPARE(typed(), QString("a"));
+            picture(grid ? "20-search-keys-covers-end" : "20-search-keys-list-end");
+            press(Qt::Key_Return);
+            QTRY_COMPARE(m_services->player.trackId(), songs->tracks().at(last));
+            press(Qt::Key_Up, last + 5);
+            QCOMPARE(row(), -1);
+            press(Qt::Key_Down);
+            QTest::qWait(900);
+            QVERIFY(inSight());
+            QTest::keyClick(m_window, 'r'); // another search begins anew
+            QCOMPARE(typed(), QString("ar"));
+            QCOMPARE(row(), -1);
+            press(Qt::Key_Left); // in the text again
+            QTest::keyClick(m_window, 'x');
+            QCOMPARE(typed(), QString("axr"));
+            press(Qt::Key_Escape);
+            // Without a text it goes through all the songs.
+            QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+            press(Qt::Key_Down, 12);
+            QTest::qWait(900);
+            QVERIFY(inSight());
+            QVERIFY(find(QString("Search %1 songs").arg(m_services->library.count())));
+            press(Qt::Key_Escape);
+            QCOMPARE(row(), -1);
+        }
+        m_services->settings.setGrid(true);
+        QTest::qWait(300);
+    }
+
     // The box for searching is there only when somebody asks for it.
     void searchOnRequest()
     {

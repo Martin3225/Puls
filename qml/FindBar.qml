@@ -8,6 +8,7 @@ Item {
     property bool open: false
     property alias text: box.text
     property alias placeholderText: box.placeholderText
+    property Item list // gets the keys before the box does
 
     signal accepted
 
@@ -45,6 +46,7 @@ Item {
         width: parent.width - 32
         icon: "search"
         clearable: true
+        Keys.forwardTo: root.list ? [root.list] : []
         Keys.onEscapePressed: root.close()
         onAccepted: root.accepted()
     }

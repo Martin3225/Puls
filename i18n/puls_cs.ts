@@ -1941,6 +1941,10 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Upravit metadata</translation>
     </message>
     <message>
+        <source>Choose a song in the search</source>
+        <translation>Vybrat skladbu v hledání</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Hledat</translation>
     </message>
