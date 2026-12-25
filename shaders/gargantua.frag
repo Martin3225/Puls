@@ -129,14 +129,16 @@ void main()
     float nearness = 0.9945 * plane.y / across; // 1 in front of the hole, -1 behind it
     float lift = 0.1925 * (1.0 - nearness) / (1.0 + nearness);
     float first = sqrt(lift * lift + across * across) - lift;
-    // Light that went around the hole shows the disc once more, from below. Fitted to exact paths.
-    float turned = max(r - 1.0, 0.0) * (5.0 - 4.0 * nearness);
-    float second = 0.7 + turned * (1.6 + 2.3 * turned);
+    // Light that went around the hole shows the disc once more, from below. Exact paths would squeeze
+    // it towards the hole at both ends, which looks like a kink, so these are plain circles.
+    float turned = max(r - 1.0, 0.0);
+    float second = 0.7 + turned * (1.64 + 2.4 * turned);
 
     // One side comes towards us and is brighter.
     float beaming = 1.0 - 0.38 * clamp(q.x / 3.4, -1.0, 1.0);
 
-    float below = gas(second, fwidth(second), angle + 0.5 * kTurn) * 0.55 * smoothstep(-0.75, 0.25, nearness);
+    // The circles end under the near half of the disc.
+    float below = gas(second, fwidth(second), angle + 0.5 * kTurn) * 0.55 * smoothstep(2.0, 5.0, first);
     color = color * exp(-1.6 * below) + heat(below * beaming, second);
 
     // The thin ring of light that has gone around the hole.
