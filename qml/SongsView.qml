@@ -39,46 +39,54 @@ Item {
         wheel?.travelTo(top);
     }
 
-    // The row that a key leads to: up and down by lines, Tab one by one, before the first song to none.
-    function rowAfter(key: int, row: int): int {
-        const last = songs.count - 1;
-        const columns = jump.columns;
-        switch (key) {
-        case Qt.Key_Down:
-            if (row < 0)
-                return 0;
-            return Math.floor(row / columns) < Math.floor(last / columns) ? Math.min(last, row + columns) : row;
-        case Qt.Key_Up:
-            return Math.max(-1, row - columns);
-        case Qt.Key_Tab:
-        case Qt.Key_Right:
-            return Math.min(last, row + 1);
-        case Qt.Key_Backtab:
-            return Math.max(-1, row - 1);
-        default:
-            return Math.max(0, row - 1);
-        }
+    // Marks another song when the key leads to one.
+    function press(key: int, typing: bool): bool {
+        (grid ? tiles.item as GridView : rows.item as ListView).forceLayout(); // the search may have just changed
+        const row = songs.rowOf(marked);
+        const sight = Math.ceil((flick.contentY - flick.originY + covered) / jump.rowHeight - 0.1);
+        const next = steps.follow(key, row, Math.max(0, Math.min(songs.count - 1, sight * steps.columns)), typing);
+        if (next === null)
+            return false;
+        if (next !== row)
+            mark(next);
+        return true;
     }
     function mark(row: int) {
         marked = row < 0 ? 0 : songs.trackAt(row);
-        const top = Math.floor(Math.max(0, row) / jump.columns) * jump.rowHeight + (flick?.originY ?? 0);
-        wheel?.uncover(top - topMargin, top + jump.rowHeight + 12);
+        uncover(row);
     }
-
-    Keys.onPressed: event => {
+    function uncover(row: int) {
+        const top = Math.floor(Math.max(0, row) / steps.columns) * jump.rowHeight + flick.originY;
+        wheel.uncover(top - topMargin, top + jump.rowHeight + 12);
+    }
+    function markCurrent() {
+        marked = Player.trackId;
+        jump.look();
+        findCurrent();
+    }
+    function openMenu() {
         const row = songs.rowOf(marked);
-        const sideways = event.key === Qt.Key_Left || event.key === Qt.Key_Right; // otherwise they move in the text
-        const known = [Qt.Key_Down, Qt.Key_Up, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key) || sideways && grid && row >= 0;
-        if (!known || songs.count === 0 || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
-            return;
-        if (event.modifiers & Qt.ShiftModifier && event.key !== Qt.Key_Backtab)
-            return;
-        event.accepted = true;
-        const next = rowAfter(event.key, row);
-        if (next !== row)
-            mark(next);
+        const item = (grid ? (tiles.item as GridView)?.itemAtIndex(row) : (rows.item as ListView)?.itemAtIndex(row)) ?? root;
+        if (row >= 0)
+            menu.openAt(marked, item, 110, 40);
     }
 
+    onTopMarginChanged: {
+        if (marked > 0)
+            uncover(songs.rowOf(marked)); // the box for searching is just sliding out
+    }
+    onVisibleChanged: {
+        if (!visible)
+            marked = 0;
+    }
+
+    Steps {
+        id: steps
+
+        parts: [root.songs.count]
+        columns: jump.columns
+        page: Math.max(1, Math.floor((root.height - root.topMargin) / jump.rowHeight))
+    }
     HoverHandler {
         id: hover
     }

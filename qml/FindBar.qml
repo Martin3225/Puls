@@ -8,7 +8,7 @@ Item {
     property bool open: false
     property alias text: box.text
     property alias placeholderText: box.placeholderText
-    property Item list // gets the keys before the box does
+    property var list // gets the keys that move in it: press(key, typing)
 
     signal accepted
 
@@ -27,6 +27,8 @@ Item {
     clip: true
     visible: open || height > 0
     onVisibleChanged: {
+        if (!visible)
+            box.focus = false;
         if (!visible && !text)
             close();
     }
@@ -46,7 +48,10 @@ Item {
         width: parent.width - 32
         icon: "search"
         clearable: true
-        Keys.forwardTo: root.list ? [root.list] : []
+        Keys.onPressed: event => {
+            const plain = !(event.modifiers & ~Qt.KeypadModifier) || event.key === Qt.Key_Backtab;
+            event.accepted = plain && (root.list?.press(event.key, true) ?? false);
+        }
         Keys.onEscapePressed: root.close()
         onAccepted: root.accepted()
     }

@@ -8,6 +8,9 @@ Window {
     readonly property bool floating: visibility === Window.Windowed && !Settings.systemFrame
     property bool playerOpen: false
     property bool video: false // wanted in place of the cover
+    readonly property bool calm: !stage.open && !recap.open // nothing lies over the library and the player
+    readonly property bool browsing: calm && library.visible && library.listed
+    readonly property bool unfolded: folded && playerOpen // the player over the library
 
     title: player.empty ? "Puls" : player.song.title + " – " + (player.song.artist || "Puls")
     width: Settings.windowWidth
@@ -25,6 +28,15 @@ Window {
         } else {
             App.notify(qsTr("There is no link to download here"));
         }
+    }
+
+    // What a shortcut is for: the song marked by the keyboard, or the one that plays.
+    function subject(): double {
+        return browsing && library.chosen() || Player.trackId;
+    }
+    function turnTo(tab: var) {
+        playerOpen = false;
+        tab();
     }
 
     function toggleVideo() {
@@ -237,6 +249,9 @@ Window {
     SoundDialog {
         id: soundDialog
     }
+    ShortcutsDialog {
+        id: shortcuts
+    }
     Toasts {
         anchors.fill: parent
         lift: mini.visible ? mini.height : 0
@@ -257,12 +272,18 @@ Window {
     Shortcut {
         sequence: "Right"
         enabled: !recap.open
-        onActivated: Player.seek(Player.position() + 5)
+        onActivated: {
+            if (!window.browsing || !library.press(Qt.Key_Right))
+                Player.seek(Player.position() + 5);
+        }
     }
     Shortcut {
         sequence: "Left"
         enabled: !recap.open
-        onActivated: Player.seek(Player.position() - 5)
+        onActivated: {
+            if (!window.browsing || !library.press(Qt.Key_Left))
+                Player.seek(Player.position() - 5);
+        }
     }
     Shortcut {
         sequence: "Ctrl+Up"
@@ -278,7 +299,7 @@ Window {
     }
     Shortcut {
         sequence: "Ctrl+Shift+C"
-        onActivated: App.copyLink(Player.trackId)
+        onActivated: App.copyLink(window.subject())
     }
     Shortcut {
         sequences: [StandardKey.Paste]
@@ -332,8 +353,8 @@ Window {
     Shortcut {
         sequence: "Ctrl+E"
         onActivated: {
-            if (Player.trackId)
-                editor.edit(Player.trackId);
+            if (window.subject())
+                editor.edit(window.subject());
         }
     }
     Shortcut {
@@ -360,6 +381,112 @@ Window {
         sequence: "Escape"
         enabled: stage.open && !recap.open
         onActivated: stage.close()
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.browsing || window.calm && window.unfolded
+        onActivated: window.unfolded ? window.playerOpen = false : library.goBack()
+    }
+    Shortcut {
+        sequence: "Ctrl+Tab"
+        enabled: window.calm
+        onActivated: window.turnTo(() => library.step(1))
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Tab"
+        enabled: window.calm
+        onActivated: window.turnTo(() => library.step(-1))
+    }
+    Instantiator {
+        model: library.pages
+
+        Shortcut {
+            required property int index
+            required property var modelData
+
+            // On a Czech keyboard there are letters in place of the numbers. Some of these keys mean
+            // both to Qt, which is not sure then.
+            sequences: ["Ctrl+" + (index + 1), "Ctrl+" + "+ěščřžýáí"[index]]
+            enabled: window.calm
+            onActivated: window.turnTo(() => library.choose(modelData.page))
+            onActivatedAmbiguously: window.turnTo(() => library.choose(modelData.page))
+        }
+    }
+    Instantiator {
+        model: [["Down", Qt.Key_Down], ["Up", Qt.Key_Up], ["Tab", Qt.Key_Tab], ["Shift+Tab", Qt.Key_Backtab], ["PgDown", Qt.Key_PageDown],
+            ["PgUp", Qt.Key_PageUp], ["Home", Qt.Key_Home], ["End", Qt.Key_End]]
+
+        Shortcut {
+            required property var modelData
+
+            sequence: modelData[0]
+            enabled: window.browsing
+            onActivated: library.press(modelData[1])
+        }
+    }
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: window.browsing
+        onActivated: library.accept()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        enabled: window.browsing && library.page !== "queue"
+        onActivated: {
+            if (library.chosen())
+                App.playNext(library.chosen());
+        }
+    }
+    Shortcut {
+        sequences: ["Menu", "Shift+F10"]
+        enabled: window.browsing
+        onActivated: library.openMenu()
+    }
+    Shortcut {
+        sequence: "Ctrl+D"
+        onActivated: {
+            const song = App.details(window.subject());
+            if (song.trackId && !song.guest)
+                Library.setFavorite(song.trackId, !song.favorite);
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+L"
+        enabled: window.calm && Player.trackId
+        onActivated: window.turnTo(() => library.showCurrent())
+    }
+    Shortcut {
+        sequence: "Delete"
+        enabled: window.browsing && library.page === "queue"
+        onActivated: (library.current() as QueuePage)?.removeMarked()
+    }
+    Shortcut {
+        sequence: "Alt+Down"
+        enabled: window.browsing && library.page === "queue"
+        onActivated: (library.current() as QueuePage)?.moveMarked(1)
+    }
+    Shortcut {
+        sequence: "Alt+Up"
+        enabled: window.browsing && library.page === "queue"
+        onActivated: (library.current() as QueuePage)?.moveMarked(-1)
+    }
+    Shortcut {
+        sequence: "S"
+        onActivated: {
+            Queue.shuffled = !Queue.shuffled;
+            App.notify(Queue.shuffled ? qsTr("Shuffle is on") : qsTr("Shuffle is off"));
+        }
+    }
+    Shortcut {
+        sequence: "R"
+        onActivated: {
+            Queue.cycleRepeat();
+            App.notify(Queue.repeat === Queue.Off ? qsTr("Nothing repeats") : Queue.repeat === Queue.All ? qsTr("The queue repeats") : qsTr("This song repeats"));
+        }
+    }
+    Shortcut {
+        sequences: ["F1", "?"]
+        onActivated: shortcuts.open()
     }
     Shortcut {
         sequence: "Ctrl+Q"

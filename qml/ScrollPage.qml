@@ -8,6 +8,7 @@ Flickable {
 
     default property alias content: column.data
     property real maximumWidth: 820
+    readonly property alias wheel: wheel
 
     contentHeight: column.implicitHeight + 36
     boundsBehavior: Flickable.StopAtBounds
@@ -24,6 +25,8 @@ Flickable {
         spacing: 18
     }
     SmoothWheel {
+        id: wheel
+
         flick: root
     }
     Veil {

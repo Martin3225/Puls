@@ -81,6 +81,51 @@ Item {
             Qt.callLater(() => (root.current() as SongsPage)?.focusSearch());
         }
     }
+
+    // The keyboard. A page with a list knows what is marked in it: press() moves the mark and tells
+    // whether the key was for it, accept() plays or opens it, chosen() is the song, unmark() and goBack()
+    // take it away. The mark is there only after somebody has pressed one of those keys.
+    readonly property bool listed: ["songs", "folders", "artists", "mixes", "queue"].includes(page)
+
+    function target(): Item {
+        const item = current();
+        return item?.inside ?? item;
+    }
+    function press(key: int): bool {
+        return target()?.press?.(key, false) ?? false;
+    }
+    function accept() {
+        target()?.accept?.();
+    }
+    function chosen(): double {
+        return target()?.chosen?.() ?? 0;
+    }
+    function openMenu() {
+        target()?.openMenu?.();
+    }
+    function goBack() {
+        target()?.goBack?.();
+    }
+    function unmark() {
+        target()?.unmark?.();
+        current()?.unmark?.();
+    }
+    function showCurrent() {
+        if (target()?.showCurrent?.())
+            return;
+        page = "songs";
+        Qt.callLater(() => (root.current() as SongsPage)?.showCurrent());
+    }
+    function choose(name: string) {
+        if (page === name && current()?.close)
+            current().close();
+        page = name;
+    }
+    function step(by: int) {
+        const at = pages.findIndex(item => item.page === page);
+        page = pages[(at + by + pages.length) % pages.length].page;
+    }
+
     function openFolder(folder: string) {
         page = "folders";
         Qt.callLater(() => (root.current() as GroupsPage)?.open(folder, folder.split("/").pop()));
@@ -101,11 +146,7 @@ Item {
         current: root.page
         room: viewButton.x - x - 6
         busy: Downloads.pending > 0 ? "downloads" : PhoneSync.busy ? "phone" : ""
-        onChosen: page => {
-            if (root.page === page && root.current()?.close)
-                root.current().close();
-            root.page = page;
-        }
+        onChosen: page => root.choose(page)
     }
     ViewButton {
         id: viewButton
@@ -123,6 +164,26 @@ Item {
         anchors.margins: 12
         window: root.window
         visible: root.showWindowButtons && !Settings.systemFrame
+    }
+
+    // Whoever goes on with the mouse does not need the mark any more.
+    Item {
+        anchors.fill: parent
+        z: 1
+
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            onActiveChanged: {
+                if (active)
+                    root.unmark();
+            }
+        }
+        WheelHandler {
+            target: null
+            blocking: false
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: root.unmark()
+        }
     }
 
     Component {

@@ -205,42 +205,7 @@ ScrollPage {
     Section {
         title: qsTr("Keyboard shortcuts")
 
-        GridLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 6
-            Layout.bottomMargin: 6
-            columns: width > 520 ? 2 : 1
-            columnSpacing: 28
-            rowSpacing: 9
-
-            Repeater {
-                model: [[qsTr("Space"), qsTr("Play or pause")], ["Ctrl + →  ←", qsTr("Next and previous song")], ["→  ←", qsTr("Move by 5 seconds")],
-                    ["Ctrl + ↑  ↓", qsTr("Volume")], ["Ctrl + Shift + C", qsTr("Copy the link to YouTube")], ["Ctrl + V", qsTr("Download the copied link")],
-                    ["Ctrl + E", qsTr("Edit metadata")], ["Ctrl + F", qsTr("Search")],
-                    ["↓  ↑  Tab", qsTr("Choose a song in the search")], ["F", qsTr("Visualisation")], ["E", qsTr("Equalizer and effects")], ["V", qsTr("Video of the song")],
-                    ["F11", qsTr("Full screen")], ["Ctrl + Q", qsTr("Quit")]]
-
-                RowLayout {
-                    id: shortcut
-
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 100
-                    spacing: 12
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: shortcut.modelData[1]
-                    }
-                    Label {
-                        text: shortcut.modelData[0]
-                        color: Theme.dim
-                        font.pixelSize: 13
-                    }
-                }
-            }
-        }
+        ShortcutTable {}
     }
     Label {
         Layout.alignment: Qt.AlignHCenter

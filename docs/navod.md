@@ -51,7 +51,16 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+V | stáhnout odkaz ze schránky |
 | Ctrl+E | upravit metadata |
 | Ctrl+F | hledat |
-| ↓, ↑, Tab, Shift+Tab v hledání | vybrat skladbu, Enter ji přehraje |
+| Ctrl+Tab, Ctrl+Shift+Tab | další, předchozí záložka |
+| Ctrl+1 až Ctrl+9 | přímo na záložku |
+| šipky, Tab, Page Up, Page Down, Home, End | vybrat skladbu, složku, interpreta nebo mix, i v hledání |
+| Enter | přehrát nebo otevřít vybrané |
+| Ctrl+Enter | zařadit vybranou skladbu jako další |
+| Menu, Shift+F10 | nabídka vybrané skladby |
+| Ctrl+D | přidat do oblíbených nebo odebrat; vybraná skladba, jinak ta, která hraje |
+| Delete, Alt+↑, Alt+↓ | ve frontě: odebrat, posunout vybranou skladbu |
+| Ctrl+L | na skladbu, která hraje |
+| S, R | náhodné pořadí, opakování |
 | Ctrl+↑, Ctrl+↓, kolečko nad ikonou zvuku | hlasitost |
 | E | ekvalizér a efekty |
 | prostřední tlačítko, kolečko nad ikonou ekvalizéru | zapnout a vypnout ekvalizér, předchozí a další profil |
@@ -59,6 +68,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | F, V, F11 | vizualizace, video, celá obrazovka |
 | Esc | zpět |
 | Ctrl+, | nastavení |
+| F1, ? | všechny zkratky |
 | Ctrl+Q | ukončit |
 
 ## Kde co je

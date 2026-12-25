@@ -23,6 +23,39 @@ Item {
         header.show();
         find.show();
     }
+    // The keyboard, see LibraryPane.
+    function press(key: int, typing: bool): bool {
+        return view.press(key, typing);
+    }
+    function accept() {
+        if (view.marked > 0)
+            songs.play(songs.rowOf(view.marked));
+    }
+    function chosen(): double {
+        return songs.rowOf(view.marked) >= 0 ? view.marked : 0;
+    }
+    function openMenu() {
+        view.openMenu();
+    }
+    function unmark() {
+        view.marked = 0;
+    }
+    function goBack() {
+        if (find.open)
+            find.close();
+        else if (view.marked > 0)
+            unmark();
+        else if (heading)
+            back();
+    }
+    function showCurrent(): bool {
+        if (!heading && songs.rowOf(Player.trackId) < 0)
+            find.close();
+        if (songs.rowOf(Player.trackId) < 0)
+            return false;
+        Qt.callLater(view.markCurrent);
+        return true;
+    }
     function reveal(track: double) {
         view.reveal(track);
     }
@@ -51,6 +84,7 @@ Item {
 
         flick: view.flick
         pinned: find.text !== "" || view.marked > 0 || viewButton.choosing
+        led: view.marked > 0
 
         PageHeader {
             width: parent.width

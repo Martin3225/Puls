@@ -354,6 +354,22 @@ void GroupList::update()
     emit countChanged();
 }
 
+QString GroupList::keyAt(int row) const
+{
+    return data(index(row), KeyRole).toString();
+}
+
+QString GroupList::nameAt(int row) const
+{
+    return data(index(row), NameRole).toString();
+}
+
+int GroupList::rowOf(const QString &key) const
+{
+    const auto found = std::find_if(m_rows.begin(), m_rows.end(), [&key](const Group &group) { return group.key == key; });
+    return found == m_rows.end() ? -1 : static_cast<int>(found - m_rows.begin());
+}
+
 QHash<int, QByteArray> GroupList::roleNames() const
 {
     return {{KeyRole, "key"},     {NameRole, "name"},     {ParentRole, "parentName"},

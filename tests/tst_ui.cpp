@@ -171,6 +171,29 @@ private:
         }
         return nullptr;
     }
+    // What is marked by the keyboard on the page that can be seen.
+    QList<QQuickItem *> marks() const
+    {
+        QList<QQuickItem *> found;
+        for (QQuickItem *item : having("marked", m_window->contentItem())) {
+            if (item->isVisible() && item->property("marked").typeId() == QMetaType::Bool && item->property("marked").toBool()) {
+                found.append(item);
+            }
+        }
+        return found;
+    }
+    QString markedName() const
+    {
+        const QList<QQuickItem *> found = marks();
+        return found.size() == 1 ? found.front()->property(found.front()->property("title").isValid() ? "title" : "name").toString() : QString::number(found.size());
+    }
+    QString page() const
+    {
+        for (const QQuickItem *item : having("showWindowButtons", m_window->contentItem())) {
+            return item->property("page").toString();
+        }
+        return {};
+    }
     // The menu of the song under the right button.
     bool openMenu(const QQuickItem *item)
     {
@@ -253,6 +276,7 @@ private:
     }
     bool turnRealWheel(const QPoint &place, int angle, int times) { return useRealMouse(place, QString::number(angle), times); }
     bool clickReally(const QPoint &place, const QString &button) { return useRealMouse(place, button, 1); }
+    bool pressReally(const QString &keys) { return useRealMouse({}, "keys:" + keys, 1); }
     bool useRealMouse(const QPoint &place, const QString &action, int times)
     {
         QProcess process;
@@ -975,6 +999,244 @@ private slots:
         }
         m_services->settings.setGrid(true);
         QTest::qWait(300);
+    }
+
+    void tabsByKeyboard()
+    {
+        play();
+        QVERIFY(click("Songs"));
+        const auto tab = [this](bool back) { QTest::keyClick(m_window, back ? Qt::Key_Backtab : Qt::Key_Tab, back ? Qt::ControlModifier | Qt::ShiftModifier : Qt::ControlModifier); };
+        const QStringList pages{"songs", "folders", "artists", "mixes", "statistics", "queue", "downloads", "phone", "settings"};
+        for (qsizetype i = 0; i < pages.size(); ++i) {
+            QCOMPARE(page(), pages[i]);
+            QCOMPARE(marks().size(), 0); // walking through the pages marks nothing
+            tab(false);
+            QTest::qWait(80);
+        }
+        QCOMPARE(page(), QString("songs"));
+        tab(true);
+        QCOMPARE(page(), QString("settings"));
+        for (int i = 0; i < pages.size(); ++i) {
+            QTest::keyClick(m_window, static_cast<Qt::Key>(Qt::Key_1 + i), Qt::ControlModifier);
+            QCOMPARE(page(), pages[i]);
+        }
+        QTest::keyClick(m_window, Qt::Key_Plus, Qt::ControlModifier); // the first key of the Czech row
+        QCOMPARE(page(), QString("songs"));
+        // A box that is out of sight does not take the letters.
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTest::keyClick(m_window, 'a');
+        tab(false);
+        const bool shuffled = m_services->queue.isShuffled();
+        QTest::keyClick(m_window, 's');
+        QCOMPARE(m_services->queue.isShuffled(), !shuffled);
+        QTest::keyClick(m_window, 's');
+        QCOMPARE(m_services->queue.isShuffled(), shuffled);
+        tab(true);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        // In a narrow window the player lies over the list.
+        const QSize before = m_window->size();
+        m_window->resize(500, before.height());
+        QTest::qWait(400);
+        m_window->setProperty("playerOpen", true);
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QCOMPARE(m_window->property("playerOpen").toBool(), false);
+        m_window->setProperty("playerOpen", true);
+        QTest::keyClick(m_window, Qt::Key_2, Qt::ControlModifier);
+        QCOMPARE(m_window->property("playerOpen").toBool(), false);
+        QCOMPARE(page(), QString("folders"));
+        m_window->resize(before);
+        QTest::qWait(400);
+        QVERIFY(click("Songs"));
+    }
+
+    // Through KWin, so with the keys of whatever layout the desktop has.
+    void realKeys()
+    {
+        if (!QFileInfo::exists(mouse())) {
+            QSKIP("built without libei");
+        }
+        QVERIFY(click("Songs"));
+        const QStringList pages{"songs", "folders", "artists", "mixes", "statistics", "queue", "downloads", "phone", "settings"};
+        for (int i = static_cast<int>(pages.size()) - 1; i >= 0; --i) {
+            QVERIFY(pressReally(QString("29+%1").arg(2 + i))); // Ctrl and the row of numbers
+            QTRY_COMPARE(page(), pages[i]);
+        }
+        QVERIFY(pressReally("29+42+15"));
+        QTRY_COMPARE(page(), QString("settings"));
+        QVERIFY(pressReally("29+15"));
+        QTRY_COMPARE(page(), QString("songs"));
+        QVERIFY(pressReally("108"));
+        QTRY_COMPARE(marks().size(), 1);
+        const QString first = markedName();
+        QVERIFY(pressReally("15"));
+        QTRY_VERIFY(marks().size() == 1 && markedName() != first);
+        QVERIFY(pressReally("42+15"));
+        QTRY_COMPARE(markedName(), first);
+        QVERIFY(pressReally("127"));
+        QTRY_VERIFY(find("Show the file in its folder"));
+        QVERIFY(pressReally("1"));
+        QTRY_VERIFY(!find("Show the file in its folder"));
+        QCOMPARE(markedName(), first);
+        QVERIFY(pressReally("1"));
+        QTRY_COMPARE(marks().size(), 0);
+    }
+
+    // Everything a list offers without the mouse. Nothing is marked before the first of these keys.
+    void listsByKeyboard()
+    {
+        play();
+        PlayQueue &queue = m_services->queue;
+        const auto press = [this](Qt::Key key, Qt::KeyboardModifiers modifiers = {}) {
+            QTest::keyClick(m_window, key, modifiers);
+            QTest::qWait(40);
+        };
+        QVERIFY(click("Songs"));
+        turnWheel(12000);
+        QTest::qWait(600);
+        QCOMPARE(marks().size(), 0);
+        const double before = m_services->player.position();
+        press(Qt::Key_Right);
+        QVERIFY(m_services->player.position() - before > 3.0); // still moves in the song
+        press(Qt::Key_Down);
+        const QString first = markedName();
+        press(Qt::Key_Right);
+        QCOMPARE(marks().size(), 1);
+        QVERIFY(markedName() != first);
+        press(Qt::Key_End);
+        QTest::qWait(700);
+        const QString last = markedName();
+        QCOMPARE(marks().size(), 1); // so it is where it can be seen
+        press(Qt::Key_PageUp);
+        QVERIFY(markedName() != last);
+        press(Qt::Key_Home);
+        QTest::qWait(700);
+        QCOMPARE(markedName(), first);
+
+        // The song that is marked.
+        const qint64 song = static_cast<qint64>(marks().front()->property("trackId").toDouble());
+        const bool favorite = m_services->library.track(song)->favorite;
+        press(Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(m_services->library.track(song)->favorite, !favorite);
+        press(Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(m_services->library.track(song)->favorite, favorite);
+        press(Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(queue.trackAt(queue.currentIndex() + 1), song);
+        press(Qt::Key_F10, Qt::ShiftModifier);
+        QTRY_VERIFY(find("Show the file in its folder"));
+        QTest::qWait(200);
+        for (int i = 0; i < 5; ++i) {
+            press(Qt::Key_Down);
+        }
+        const int rating = m_services->library.track(song)->rating;
+        press(rating < 5 ? Qt::Key_Right : Qt::Key_Left);
+        QCOMPARE(m_services->library.track(song)->rating, rating < 5 ? rating + 1 : rating - 1);
+        picture("21-menu-by-keys");
+        press(rating < 5 ? Qt::Key_Left : Qt::Key_Right);
+        QCOMPARE(m_services->library.track(song)->rating, rating);
+        press(Qt::Key_Escape);
+        QTRY_VERIFY(!find("Show the file in its folder"));
+        press(Qt::Key_Return);
+        QTRY_COMPARE(m_services->player.trackId(), song);
+
+        // The mark goes away with Escape, the wheel, a click and the page.
+        press(Qt::Key_Escape);
+        QCOMPARE(marks().size(), 0);
+        press(Qt::Key_Down);
+        QCOMPARE(marks().size(), 1);
+        turnWheel(-120);
+        QCOMPARE(marks().size(), 0);
+        press(Qt::Key_Down);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, QPoint(600, 30)); // beside the tabs
+        QCOMPARE(marks().size(), 0);
+        press(Qt::Key_Down);
+        QCOMPARE(marks().size(), 1);
+        press(Qt::Key_Tab, Qt::ControlModifier);
+        press(Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(marks().size(), 0);
+
+        // The song that plays, wherever one is.
+        press(Qt::Key_9, Qt::ControlModifier);
+        press(Qt::Key_L, Qt::ControlModifier);
+        QTRY_COMPARE(page(), QString("songs"));
+        QTRY_COMPARE(marks().size(), 1);
+        QCOMPARE(static_cast<qint64>(marks().front()->property("trackId").toDouble()), m_services->player.trackId());
+
+        // Folders, artists and mixes open and close again, and the mark waits there.
+        for (const Qt::Key number : {Qt::Key_2, Qt::Key_3, Qt::Key_4}) {
+            press(number, Qt::ControlModifier);
+            QTest::qWait(300);
+            QCOMPARE(marks().size(), 0);
+            press(Qt::Key_Down);
+            const QString beside = markedName();
+            press(Qt::Key_Right);
+            QTest::qWait(300);
+            const QString name = markedName();
+            QCOMPARE(marks().size(), 1);
+            QVERIFY(name != beside);
+            picture("22-marked-" + page());
+            press(Qt::Key_Return);
+            QTRY_VERIFY(find("Back"));
+            QCOMPARE(marks().size(), 0);
+            press(Qt::Key_Down);
+            QCOMPARE(marks().size(), 1);
+            press(Qt::Key_Escape);
+            QCOMPARE(marks().size(), 0);
+            press(Qt::Key_Escape);
+            QTRY_VERIFY(!find("Back"));
+            QCOMPARE(markedName(), name);
+            press(Qt::Key_End);
+            QTest::qWait(500);
+            QCOMPARE(marks().size(), 1);
+            for (int i = 0; i < 30; ++i) {
+                press(Qt::Key_Up);
+            }
+            QCOMPARE(marks().size(), 0); // above the first line
+        }
+
+        // The queue.
+        press(Qt::Key_6, Qt::ControlModifier);
+        QTest::qWait(300);
+        QVERIFY(queue.size() > 4);
+        QCOMPARE(marks().size(), 0);
+        press(Qt::Key_Down);
+        const int row = marks().front()->property("index").toInt();
+        QCOMPARE(row, queue.currentIndex()); // begins at what plays
+        press(Qt::Key_Down);
+        const int count = queue.size();
+        const qint64 moved = queue.trackAt(row + 1);
+        const qint64 other = queue.trackAt(row + 2);
+        press(Qt::Key_Down, Qt::AltModifier);
+        QCOMPARE(queue.trackAt(row + 2), moved);
+        press(Qt::Key_Up, Qt::AltModifier);
+        QCOMPARE(queue.trackAt(row + 1), moved);
+        QTest::qWait(300);
+        picture("22-marked-queue");
+        press(Qt::Key_Delete);
+        QCOMPARE(queue.size(), count - 1);
+        QCOMPARE(queue.trackAt(row + 1), other);
+        QTRY_COMPARE(marks().size(), 1);
+        press(Qt::Key_Escape);
+        press(Qt::Key_Delete);
+        QCOMPARE(queue.size(), count - 1); // nothing is marked, nothing is removed
+
+        const PlayQueue::Repeat repeat = queue.repeat();
+        for (int i = 0; i < 3; ++i) {
+            press(Qt::Key_R);
+            QCOMPARE(queue.repeat() == repeat, i == 2);
+        }
+
+        for (const Qt::Key key : {Qt::Key_F1, Qt::Key_Question}) {
+            press(key);
+            QTRY_VERIFY(find("Moving around"));
+            QTest::qWait(250);
+            picture("23-shortcuts");
+            const QString shown = page();
+            press(Qt::Key_1, Qt::ControlModifier);
+            QCOMPARE(page(), shown); // nothing happens behind it
+            press(key == Qt::Key_F1 ? Qt::Key_F1 : Qt::Key_Escape);
+            QTRY_VERIFY(!find("Moving around"));
+        }
+        QVERIFY(click("Songs"));
     }
 
     // The box for searching is there only when somebody asks for it.

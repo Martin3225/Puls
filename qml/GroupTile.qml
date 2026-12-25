@@ -10,6 +10,8 @@ Item {
     required property int songs
     required property list<string> covers
 
+    property bool marked: false // by the keyboard
+
     signal opened(string key, string name)
 
     width: GridView.view?.cellWidth ?? 0
@@ -21,8 +23,10 @@ Item {
         anchors.fill: parent
         anchors.margins: 2
         radius: 16
-        color: Theme.text
-        opacity: mouse.containsMouse ? 0.08 : 0
+        color: Qt.alpha(Theme.text, 0.08)
+        border.width: root.marked ? 2 : 0
+        border.color: Theme.accent
+        visible: root.marked || mouse.containsMouse
     }
     Collage {
         id: pictures

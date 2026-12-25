@@ -30,7 +30,7 @@ public:
     explicit SongList(QObject *parent = nullptr);
 
     int size() const override { return static_cast<int>(m_ids.size()); }
-    Q_INVOKABLE qint64 trackAt(int row) const override { return m_ids.value(row); }
+    qint64 trackAt(int row) const override { return m_ids.value(row); }
 
     Scope scope() const { return m_scope; }
     void setScope(Scope scope);
@@ -104,6 +104,10 @@ public:
     void setKind(Kind kind);
     QString search() const { return m_search; }
     void setSearch(const QString &search);
+
+    Q_INVOKABLE QString keyAt(int row) const;
+    Q_INVOKABLE QString nameAt(int row) const;
+    Q_INVOKABLE int rowOf(const QString &key) const;
 
 signals:
     void kindChanged();

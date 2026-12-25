@@ -66,20 +66,32 @@ DropMenu {
         onTriggered: Library.setFavorite(root.trackId, !root.song.favorite)
     }
     MenuItem {
+        id: stars
+
+        function rate(value: int) {
+            Library.setRating(root.trackId, value);
+            root.song = App.details(root.trackId);
+        }
+
         visible: !root.guest
         implicitWidth: 270
         implicitHeight: visible ? 38 : 0
         padding: 0
-        background: null
+        background: Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: 8
+            color: Theme.hover
+            visible: stars.visualFocus // the mouse points at the stars themselves
+        }
+        Keys.onLeftPressed: stars.rate(Math.max(0, (root.song.rating ?? 0) - 1))
+        Keys.onRightPressed: stars.rate(Math.min(5, (root.song.rating ?? 0) + 1))
         contentItem: Item {
             Stars {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 36
                 rating: root.song.rating ?? 0
-                onRated: value => {
-                    Library.setRating(root.trackId, value);
-                    root.song = App.details(root.trackId);
-                }
+                onRated: value => stars.rate(value)
             }
         }
     }

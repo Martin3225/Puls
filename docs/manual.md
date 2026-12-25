@@ -51,7 +51,16 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Ctrl+V | download the link from the clipboard |
 | Ctrl+E | edit metadata |
 | Ctrl+F | search |
-| ↓, ↑, Tab, Shift+Tab in the search | choose a song, Enter plays it |
+| Ctrl+Tab, Ctrl+Shift+Tab | next, previous tab |
+| Ctrl+1 to Ctrl+9 | one of the tabs |
+| arrows, Tab, Page Up, Page Down, Home, End | choose a song, a folder, an artist or a mix, in the search too |
+| Enter | play or open what is chosen |
+| Ctrl+Enter | play the chosen song next |
+| Menu, Shift+F10 | menu of the chosen song |
+| Ctrl+D | add to favourites or remove; the chosen song or the one that plays |
+| Delete, Alt+↑, Alt+↓ | in the queue: remove, move the chosen song |
+| Ctrl+L | go to the song that plays |
+| S, R | shuffle, repeat |
 | Ctrl+↑, Ctrl+↓, wheel over the volume icon | volume |
 | E | equalizer and effects |
 | middle click, wheel over the equalizer icon | equalizer on and off, previous and next profile |
@@ -59,6 +68,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | F, V, F11 | visualisation, video, full screen |
 | Esc | back |
 | Ctrl+, | settings |
+| F1, ? | all the shortcuts |
 | Ctrl+Q | quit |
 
 ## What is where

@@ -278,6 +278,11 @@ void PlayQueue::setRepeat(Repeat repeat)
     }
 }
 
+void PlayQueue::cycleRepeat()
+{
+    setRepeat(m_repeat == Repeat::Off ? Repeat::All : m_repeat == Repeat::All ? Repeat::One : Repeat::Off);
+}
+
 QVariantMap PlayQueue::save() const
 {
     QVariantList tracks;

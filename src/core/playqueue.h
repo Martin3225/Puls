@@ -64,6 +64,8 @@ public:
     void setShuffled(bool shuffled);
     Repeat repeat() const { return m_repeat; }
     void setRepeat(Repeat repeat);
+    // Off, the whole queue, one song.
+    Q_INVOKABLE void cycleRepeat();
 
     QVariantMap save() const;
     // False when the song that was current is gone; the one that came after it takes its place.

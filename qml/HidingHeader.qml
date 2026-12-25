@@ -8,6 +8,7 @@ Item {
 
     property Flickable flick
     property bool pinned: false
+    property bool led: false // the list goes after what the keyboard has marked, also at its beginning
     property real startsAt: 56 // y of the page in the window
     default property alias content: line.data
     readonly property real full: line.height
@@ -53,9 +54,9 @@ Item {
     // A list that stands at its beginning has to stay there when the margin above it changes.
     onFullChanged: {
         gone = Math.min(gone, full);
-        if (atTop)
+        if (atTop && !led)
             Qt.callLater(() => {
-                if (root.flick)
+                if (root.flick && !root.led)
                     root.flick.contentY = root.flick.originY - root.flick.topMargin;
             });
     }

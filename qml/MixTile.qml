@@ -12,6 +12,7 @@ Item {
     required property list<string> covers
     required property bool own
     readonly property bool empty: songs === 0
+    property bool marked: false // by the keyboard
 
     signal opened
     signal editRequested
@@ -28,8 +29,10 @@ Item {
         anchors.fill: parent
         anchors.margins: 2
         radius: 16
-        color: Theme.text
-        opacity: hover.hovered ? 0.08 : 0
+        color: Qt.alpha(Theme.text, 0.08)
+        border.width: root.marked ? 2 : 0
+        border.color: Theme.accent
+        visible: root.marked || hover.hovered
     }
     Collage {
         id: pictures

@@ -272,7 +272,7 @@ Item {
                 color: checked ? Theme.accent : Theme.text
                 tip: Queue.repeat === Queue.Off ? qsTr("Repeat the queue") : Queue.repeat === Queue.All ? qsTr("Repeat one song")
                                                                                                        : qsTr("Do not repeat")
-                onClicked: Queue.repeat = Queue.repeat === Queue.Off ? Queue.All : Queue.repeat === Queue.All ? Queue.One : Queue.Off
+                onClicked: Queue.cycleRepeat()
             }
         }
 

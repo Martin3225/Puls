@@ -20,6 +20,8 @@ Item {
     onVisibleChanged: {
         if (visible)
             Downloads.checkAvailable();
+        else
+            field.focus = false;
     }
 
     HidingHeader {

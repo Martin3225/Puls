@@ -275,6 +275,26 @@
         <source>This song has no link to a video</source>
         <translation>Tahle skladba v sobě nemá odkaz na video</translation>
     </message>
+    <message>
+        <source>Shuffle is on</source>
+        <translation>Náhodné pořadí je zapnuté</translation>
+    </message>
+    <message>
+        <source>Shuffle is off</source>
+        <translation>Náhodné pořadí je vypnuté</translation>
+    </message>
+    <message>
+        <source>Nothing repeats</source>
+        <translation>Nic se neopakuje</translation>
+    </message>
+    <message>
+        <source>The queue repeats</source>
+        <translation>Opakuje se celá fronta</translation>
+    </message>
+    <message>
+        <source>This song repeats</source>
+        <translation>Opakuje se tato skladba</translation>
+    </message>
 </context>
 <context>
     <name>MiniPlayer</name>
@@ -1909,6 +1929,13 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Klávesové zkratky</translation>
     </message>
     <message>
+        <source>Puls %1</source>
+        <translation>Puls %1</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutTable</name>
+    <message>
         <source>Space</source>
         <translation>Mezerník</translation>
     </message>
@@ -1941,10 +1968,6 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Upravit metadata</translation>
     </message>
     <message>
-        <source>Choose a song in the search</source>
-        <translation>Vybrat skladbu v hledání</translation>
-    </message>
-    <message>
         <source>Search</source>
         <translation>Hledat</translation>
     </message>
@@ -1969,8 +1992,87 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Ukončit</translation>
     </message>
     <message>
-        <source>Puls %1</source>
-        <translation>Puls %1</translation>
+        <source>All the shortcuts</source>
+        <translation>Všechny zkratky</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutsDialog</name>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>Klávesové zkratky</translation>
+    </message>
+    <message>
+        <source>Close the shortcuts</source>
+        <translation>Zavřít zkratky</translation>
+    </message>
+    <message>
+        <source>Moving around</source>
+        <translation>Pohyb v aplikaci</translation>
+    </message>
+    <message>
+        <source>Next tab, with Shift back</source>
+        <translation>Další záložka, se Shiftem zpět</translation>
+    </message>
+    <message>
+        <source>One of the tabs</source>
+        <translation>Přímo na záložku</translation>
+    </message>
+    <message>
+        <source>Choose in a list</source>
+        <translation>Vybírat v seznamu</translation>
+    </message>
+    <message>
+        <source>One by one, with Shift back</source>
+        <translation>Po jedné, se Shiftem zpátky</translation>
+    </message>
+    <message>
+        <source>Faster in a long list</source>
+        <translation>Rychleji seznamem</translation>
+    </message>
+    <message>
+        <source>Play or open what is chosen</source>
+        <translation>Přehrát nebo otevřít vybrané</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>The song that is playing</source>
+        <translation>Na skladbu, která hraje</translation>
+    </message>
+    <message>
+        <source>Songs and the queue</source>
+        <translation>Skladby a fronta</translation>
+    </message>
+    <message>
+        <source>Play the chosen song next</source>
+        <translation>Zařadit vybranou jako další</translation>
+    </message>
+    <message>
+        <source>Menu of the chosen song</source>
+        <translation>Nabídka vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Favourite or not</source>
+        <translation>Přidat do oblíbených, odebrat</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Náhodné pořadí</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Opakování</translation>
+    </message>
+    <message>
+        <source>Remove from the queue</source>
+        <translation>Odebrat z fronty</translation>
+    </message>
+    <message>
+        <source>Move in the queue</source>
+        <translation>Posunout ve frontě</translation>
     </message>
 </context>
 <context>
