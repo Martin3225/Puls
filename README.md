@@ -17,11 +17,11 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 <table>
 <tr>
 <td width="50%"><img src="docs/images/aura.webp" alt="Animation: the spectrum grows out of the edges of the cover"></td>
-<td width="50%"><img src="docs/images/hole.webp" alt="Animation: a black hole whose disc is lit by the spectrum"></td>
+<td width="50%"><img src="docs/images/hole.webp" alt="Animation: a black hole whose disc is lit by the spectrum, with the spectrum as bars behind it"></td>
 </tr>
 <tr>
 <td align="center">The spectrum around the cover</td>
-<td align="center">A black hole lit by the music</td>
+<td align="center">A black hole lit by the music, with bars behind it</td>
 </tr>
 </table>
 

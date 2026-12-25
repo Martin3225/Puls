@@ -23,6 +23,10 @@ layout(std140, binding = 0) uniform buf {
 #include "spectrum.glsl"
 #include "window.glsl"
 
+const float kTurn = 6.2831853;
+const float kInner = 0.8; // edges of the disc; 1 is the edge of the shadow
+const float kOuter = 6.6;
+
 float noise(vec2 p)
 {
     vec2 cell = floor(p);
@@ -38,30 +42,69 @@ float stars(vec2 p, float scale)
     float chance = hash(cell);
     vec2 spot = vec2(hash(cell + 3.0), hash(cell + 7.0)) * 0.6 + 0.2;
     float twinkle = 0.75 + 0.25 * sin(time * 1.3 + 40.0 * chance);
-    return smoothstep(0.075, 0.0, length(fract(p) - spot)) * step(0.86, chance) * twinkle;
+    return (1.0 - smoothstep(0.0, 0.075, length(fract(p) - spot))) * step(0.86, chance) * twinkle;
 }
 
-// Glowing gas at a distance from the centre (1 is the edge of the shadow) and an angle around it.
-// Its streaks turn faster the closer they are; the spectrum lights them from the inside out.
-float gas(float r, float angle)
+// One ring of gas: uneven brightness along it, turning as a whole, faster the closer it is. The
+// number of its pieces is whole, so that nothing shows where the angle starts again.
+float ring(float index, float around, float density, float pieces)
 {
-    float turn = angle + time * 0.55 / pow(r, 1.5);
-    vec2 ring = vec2(cos(turn), sin(turn));
-    float streaks = 0.55 * noise(vec2(r * 13.0, 3.0) + ring * 2.2) + 0.45 * noise(vec2(r * 31.0, 9.0) + ring * 4.5);
-    float inner = smoothstep(1.35, 1.75, r);
-    float outer = 1.0 - smoothstep(2.6, 5.6, r);
-    float level = levelAt(clamp((r - 1.4) / 3.9, 0.0, 1.0));
-    return inner * outer * outer * (0.30 + 0.9 * streaks) * (0.45 + 1.5 * level) * (2.6 / (0.6 + r));
+    float r = max(index / density, 0.8);
+    float place = fract(around + time * 0.0875 / (r * sqrt(r)) + hash(vec2(index, pieces))) * pieces;
+    float piece = floor(place);
+    float part = place - piece;
+    part = part * part * (3.0 - 2.0 * part);
+    return mix(hash(vec2(piece, index)), hash(vec2(piece + 1.0 < pieces ? piece + 1.0 : 0.0, index)), part);
 }
 
-vec3 heat(float value)
+// Rings next to each other. Where they are too narrow for the pixels, only their average is left.
+float rings(float r, float pixel, float around, float density, float pieces)
 {
-    vec3 warm = mix(vec3(1.0, 0.45, 0.13), ink.rgb, 0.55);
-    return warm * value + vec3(1.0, 0.93, 0.82) * value * value * 0.42;
+    float index = floor(r * density);
+    float part = r * density - index;
+    part = part * part * (3.0 - 2.0 * part);
+    float value = mix(ring(index, around, density, pieces), ring(index + 1.0, around, density, pieces), part);
+    return mix(value, 0.5, smoothstep(0.35, 0.9, pixel * density));
 }
 
-// A black hole after the one on the user's desktop: everything is worked out from flat distances,
-// no light rays are traced, so it costs no more than a blurred picture.
+// Glowing gas of the disc at a distance from the centre (1 is the edge of the shadow) and an angle
+// around it. The spectrum lights it from the inside out.
+float gas(float r, float pixel, float angle)
+{
+    if (r < kInner || r > kOuter)
+        return 0.0;
+    float around = angle / kTurn;
+    float streaks = 0.5 * rings(r, pixel, around, 7.0, 7.0) + 0.5 * rings(r, pixel, around, 22.0, 17.0);
+    float inner = smoothstep(kInner, 1.45, r);
+    float outer = 1.0 - smoothstep(2.0, kOuter, r);
+    float level = levelAt((r - 1.2) / 4.2);
+    return inner * outer * outer * (0.14 + 1.3 * streaks * streaks) * (0.45 + 1.5 * level) * (3.0 / (0.4 + r));
+}
+
+// White close to the hole, in the colour of the cover farther out.
+vec3 heat(float value, float r)
+{
+    float hot = 1.0 - smoothstep(1.0, 3.2, r);
+    vec3 warm = mix(mix(vec3(1.0, 0.45, 0.13), ink.rgb, 0.6), vec3(1.0, 0.90, 0.80), 0.6 * hot);
+    return warm * value + vec3(1.0, 0.93, 0.85) * value * value * (0.16 + 0.30 * hot);
+}
+
+// The spectrum as plain bars along the bottom of the window. Low tones are at both ends, so that
+// the tall bars stand beside the hole and not behind it.
+float bars()
+{
+    float count = floor(23.0 * size.x / size.y); // in one half
+    float place = (1.0 - abs(2.0 * qt_TexCoord0.x - 1.0)) * count;
+    float index = min(floor(place), count - 1.0);
+    float height = 1.0 - qt_TexCoord0.y;
+    float level = 0.52 * levelAt((index + 0.5) / count);
+    float across = clamp((0.36 - abs(place - index - 0.5)) / fwidth(place) + 0.5, 0.0, 1.0);
+    float up = clamp((level - height) / fwidth(height), 0.0, 1.0);
+    return across * up * (0.45 + 1.05 * height);
+}
+
+// A black hole after the one on the user's desktop. No light rays are traced: where a ray meets the
+// disc follows from a formula, so it costs no more than a blurred picture.
 void main()
 {
     vec2 p = (qt_TexCoord0 - 0.5) * size / size.y;
@@ -75,30 +118,42 @@ void main()
     vec3 color = vec3(0.90, 0.95, 1.0) * (stars(bent + 5.0, 17.0) + 0.6 * stars(bent + 9.0, 33.0)) * smoothstep(1.0, 1.35, r);
     float haze = noise(bent * 2.3 + vec2(time * 0.015, 3.0)) * noise(bent * 4.9 - 7.0);
     color += ink.rgb * haze * 0.16 * smoothstep(1.0, 2.6, r);
+    float bar = bars();
+    color = color * (1.0 - 0.6 * bar) + ink.rgb * bar * 0.40;
+
+    // Where the ray of this pixel meets the disc, seen almost from its edge. The near half passes in
+    // front of the shadow, the far half is lifted over it by gravity (Beloborodov's approximation).
+    vec2 plane = vec2(q.x, q.y / 0.105);
+    float across = max(length(plane), 1e-3);
+    float angle = atan(plane.y, plane.x);
+    float nearness = 0.9945 * plane.y / across; // 1 in front of the hole, -1 behind it
+    float lift = 0.1925 * (1.0 - nearness) / (1.0 + nearness);
+    float first = sqrt(lift * lift + across * across) - lift;
+    // Light that went around the hole shows the disc once more, from below. Fitted to exact paths.
+    float turned = max(r - 1.0, 0.0) * (5.0 - 4.0 * nearness);
+    float second = 0.7 + turned * (1.6 + 2.3 * turned);
 
     // One side comes towards us and is brighter.
-    float beaming = 1.0 - 0.42 * clamp(q.x / 3.4, -1.0, 1.0);
+    float beaming = 1.0 - 0.38 * clamp(q.x / 3.4, -1.0, 1.0);
 
-    // The far side of the disc, seen bent over the top and, fainter, under the bottom.
-    float angle = atan(q.y, q.x);
-    float over = 1.0 + (r - 1.0) * 2.9;
-    float top = smoothstep(0.35, -0.55, q.y);
-    float arch = gas(max(1.42 + (over - 1.0) * 0.9, 1.0), angle * 0.5 + 1.0) * smoothstep(1.02, 1.10, r) * smoothstep(2.05, 1.12, r);
-    color += heat(arch * mix(0.34, 1.25, top) * beaming);
+    float below = gas(second, fwidth(second), angle + 0.5 * kTurn) * 0.55 * smoothstep(-0.75, 0.25, nearness);
+    color = color * exp(-1.6 * below) + heat(below * beaming, second);
 
     // The thin ring of light that has gone around the hole.
-    float ring = exp(-pow((r - 1.045) / 0.020, 2.0)) + 0.35 * exp(-pow((r - 1.06) / 0.075, 2.0));
-    color += mix(vec3(1.0, 0.92, 0.80), ink.rgb, 0.25) * ring * (0.75 + 0.7 * bass) * mix(0.8, 1.15, top) * beaming;
-    color *= smoothstep(0.985, 1.015, r);
+    vec2 away = (r - vec2(1.022, 1.03)) / vec2(0.012, 0.06);
+    vec2 halo = exp(-away * away);
+    color += mix(vec3(1.0, 0.92, 0.80), ink.rgb, 0.25) * (halo.x + 0.22 * halo.y) * (0.75 + 0.7 * bass) * beaming;
+    float outside = smoothstep(0.985, 1.015, r);
+    color *= outside;
 
-    // The disc itself, almost edge on: the near half passes in front of the shadow.
-    vec2 flat_ = vec2(q.x, q.y / 0.105);
-    float rd = length(flat_);
-    float front = smoothstep(-0.05, 0.02, q.y);
-    float hidden = mix(smoothstep(0.99, 1.04, r), 1.0, front);
-    float disc = gas(rd, atan(flat_.y, flat_.x)) * hidden;
-    color += heat(disc * beaming * 1.15);
-    color += ink.rgb * exp(-abs(q.y) * 3.4) * exp(-abs(q.x) * 0.55) * 0.20 * (0.5 + bass) * smoothstep(0.9, 1.5, r + front);
+    float disc = gas(first, fwidth(first), angle) * max(outside, smoothstep(0.0, 0.03, q.y));
+    color = color * exp(-1.6 * disc) + heat(disc * beaming * (1.05 - 0.2 * nearness), first + 0.8 + 0.8 * nearness);
+
+    // Light gathers where the far half rises over the hole.
+    float open = max(outside, smoothstep(0.05, 0.30, q.y));
+    float foot = length(vec2(abs(q.x) - 1.45, q.y) * vec2(0.75, 1.9));
+    color += mix(vec3(1.0, 0.92, 0.82), ink.rgb, 0.35) * exp(-2.1 * foot) * (0.35 + 0.9 * bass) * beaming * open;
+    color += ink.rgb * exp(-abs(q.y) * 2.2 - abs(q.x) * 0.5) * 0.16 * (0.5 + bass) * open;
 
     color *= 1.0 + 0.22 * bass;
     color = 1.0 - exp(-color * 1.25);
