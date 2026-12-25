@@ -40,6 +40,9 @@ VideoItem::VideoItem(QQuickItem *parent)
     setProperty(QStringLiteral("demuxer-max-bytes"), QStringLiteral("32MiB"));
     setProperty(QStringLiteral("demuxer-max-back-bytes"), QStringLiteral("16MiB"));
     setProperty(QStringLiteral("ytdl"), QStringLiteral("no"));
+    // Otherwise mpv draws every picture up to 50 ms early and holds the drawing thread, and with it
+    // the whole window, until its time comes.
+    setProperty(QStringLiteral("video-timing-offset"), 0);
     // YouTube slows down everybody who asks for a whole file at once. In pieces, a jump takes
     // half a second instead of three.
     setProperty(QStringLiteral("curl-max-request-size"), QStringLiteral("10MiB"));

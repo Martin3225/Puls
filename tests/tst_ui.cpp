@@ -251,14 +251,37 @@ private:
         }
     }
 
-    // Draws for a while and prints how long the work on one picture took.
+    // Makes a film that every link leads to, without the internet, and gives two songs that have one.
+    QList<qint64> offerFilm(const QTemporaryDir &offer, const QString &size, int rate)
+    {
+        const QString source = QString("testsrc=size=%1:rate=%2:duration=60").arg(size).arg(rate);
+        if (QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", "-preset", "ultrafast", offer.filePath("film.mp4")}) != 0) {
+            return {};
+        }
+        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
+        qputenv("FAKE_VIDEOS", offer.path().toUtf8());
+        QList<qint64> songs;
+        for (const Track &track : m_services->library.tracks()) {
+            if (!track.missing && !track.youtubeId.isEmpty() && track.duration > 60'000 && songs.size() < 2) {
+                QFile file(offer.filePath(track.youtubeId + ".json"));
+                if (file.open(QIODevice::WriteOnly) && file.write("{}") > 0) {
+                    songs.append(track.id);
+                }
+            }
+        }
+        return songs;
+    }
+    QList<QQuickItem *> films() const { return having("drift", m_window->contentItem()); }
+
+    // Draws for a while and prints how long the work on one picture took and how far apart they were.
     void measure(const char *what, int duration, const std::function<void()> &action)
     {
         QMutex mutex;
-        std::vector<double> synced, drawn, graphics;
+        std::vector<double> synced, drawn, graphics, gaps;
         QElapsedTimer clock;
         clock.start();
         qint64 started = 0;
+        qint64 shown = 0;
         // Both extensions have the same functions under different names.
         using Generate = void (*)(int, unsigned *);
         using Begin = void (*)(unsigned, unsigned);
@@ -279,13 +302,22 @@ private:
             const QMutexLocker lock(&mutex);
             synced.push_back(static_cast<double>(clock.nsecsElapsed() - started) / 1e6);
         }, direct);
-        connect(m_window, &QQuickWindow::beforeRendering, &context, [&] { started = clock.nsecsElapsed(); }, direct);
         connect(m_window, &QQuickWindow::afterRendering, &context, [&] {
             const QMutexLocker lock(&mutex);
             drawn.push_back(static_cast<double>(clock.nsecsElapsed() - started) / 1e6);
         }, direct);
-        // The commands reach the graphics card only at the very end of a frame.
+        connect(m_window, &QQuickWindow::frameSwapped, &context, [&] {
+            const qint64 now = clock.nsecsElapsed();
+            const QMutexLocker lock(&mutex);
+            if (shown > 0) {
+                gaps.push_back(static_cast<double>(now - shown) / 1e6);
+            }
+            shown = now;
+        }, direct);
+        // The commands reach the graphics card only at the very end of a frame. A video is drawn
+        // before beforeRendering gets here, so this is where the drawing starts.
         connect(m_window, &QQuickWindow::beforeFrameBegin, &context, [&] {
+            started = clock.nsecsElapsed();
             QOpenGLContext *gl = QOpenGLContext::currentContext();
             if (gl && !begin) {
                 const auto find = [gl](const char *name) {
@@ -333,8 +365,8 @@ private:
             std::sort(values.begin(), values.end());
             return QStringLiteral("%1 / %2 / %3").arg(values[values.size() / 2], 0, 'f', 2).arg(values[values.size() * 95 / 100], 0, 'f', 2).arg(values.back(), 0, 'f', 2);
         };
-        fprintf(stderr, "BENCH %s: %zu frames in %d ms; median / 95 %% / worst in ms: preparing %s, drawing %s, graphics %s\n", what, drawn.size(), duration,
-                qPrintable(summary(synced)), qPrintable(summary(drawn)), qPrintable(summary(graphics)));
+        fprintf(stderr, "BENCH %s: %zu frames in %d ms; median / 95 %% / worst in ms: preparing %s, drawing %s, graphics %s, between pictures %s\n", what, drawn.size(), duration,
+                qPrintable(summary(synced)), qPrintable(summary(drawn)), qPrintable(summary(graphics)), qPrintable(summary(gaps)));
     }
 
     QStringList m_announced;
@@ -872,26 +904,8 @@ private slots:
     void videoInsteadOfTheCover()
     {
         QTemporaryDir offer;
-        QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=60", "-pix_fmt", "yuv420p",
-                                             "-preset", "ultrafast", offer.filePath("film.mp4")}), 0);
-        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
-        qputenv("FAKE_VIDEOS", offer.path().toUtf8());
-        QList<qint64> songs;
-        for (const Track &track : m_services->library.tracks()) {
-            if (!track.missing && !track.youtubeId.isEmpty() && track.duration > 60'000 && songs.size() < 2) {
-                songs.append(track.id);
-                QFile file(offer.filePath(track.youtubeId + ".json"));
-                QVERIFY(file.open(QIODevice::WriteOnly) && file.write("{}") > 0);
-            }
-        }
+        const QList<qint64> songs = offerFilm(offer, "640x360", 30);
         QCOMPARE(songs.size(), 2);
-        const auto films = [this] {
-            QList<QQuickItem *> found;
-            for (QQuickItem *item : having("drift", m_window->contentItem())) {
-                found.append(item);
-            }
-            return found;
-        };
         m_services->player.playTracks(songs, 0);
         QVERIFY(click("Play the video (V)"));
         QTRY_COMPARE(films().size(), 1);
@@ -1623,6 +1637,40 @@ private slots:
         measure("pozastaveno", 2000, [] { });
         m_window->resize(before);
         QTest::qWait(300);
+    }
+
+    // The video has its own pace, the list beside it has that of the screen.
+    void smoothnessWithVideo()
+    {
+        if (qEnvironmentVariableIsEmpty("PULS_BENCH")) {
+            QSKIP("a measurement, only on request (PULS_BENCH=1)");
+        }
+        const QSize before = m_window->size();
+        m_window->resize(2048, 1152);
+        QTemporaryDir offer;
+        const QList<qint64> songs = offerFilm(offer, "1920x1080", 25);
+        QCOMPARE(songs.size(), 2);
+        m_services->player.playTracks(songs, 0);
+        QVERIFY(click("Songs"));
+        const auto wheel = [this] {
+            turnWheel(-120, {500, 600});
+        };
+        measure("songs with a cover, scrolling", 4000, wheel);
+        QVERIFY(click("Play the video (V)"));
+        QTRY_COMPARE(films().size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(films().constFirst()->property("ready").toBool(), 15000);
+        QTest::qWait(1500);
+        QVariant decoder;
+        QMetaObject::invokeMethod(films().constFirst(), "getProperty", Q_RETURN_ARG(QVariant, decoder), Q_ARG(QString, "hwdec-current"));
+        qInfo("decoded by %s", qPrintable(decoder.toString()));
+        measure("songs with a video, still", 3000, [] { });
+        measure("songs with a video, scrolling", 4000, wheel);
+        qInfo("%.0f ms apart from the sound", films().constFirst()->property("drift").toDouble() * 1000);
+        QTest::keyClick(m_window, Qt::Key_V);
+        QTRY_VERIFY(films().isEmpty());
+        m_window->resize(before);
+        QTest::qWait(300);
+        qunsetenv("PULS_YTDLP");
     }
 
     void narrowWindow()
