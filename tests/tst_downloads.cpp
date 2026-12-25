@@ -2,6 +2,7 @@
 #include "core/library.h"
 #include "core/tagio.h"
 #include "downloads.h"
+#include "playlists.h"
 #include "settings.h"
 #include "ytdlp.h"
 
@@ -60,6 +61,7 @@ class DownloadsTest : public QObject
     std::unique_ptr<Database> m_database;
     std::unique_ptr<Library> m_library;
     std::unique_ptr<Downloads> m_downloads;
+    std::unique_ptr<Playlists> m_playlists;
 
     void offer(const QString &id, const QJsonObject &info)
     {
@@ -75,6 +77,20 @@ class DownloadsTest : public QObject
     QVariant at(int row, Downloads::Role role) const { return m_downloads->data(m_downloads->index(row), role); }
     int state(int row) const { return at(row, Downloads::StateRole).toInt(); }
     int number(int row) const { return at(row, Downloads::NumberRole).toInt(); }
+    QVariant followed(int row, Playlists::Role role) const { return m_playlists->data(m_playlists->index(row), role); }
+    QString followedDetail(int row) const { return followed(row, Playlists::DetailRole).toString(); }
+    void deleteSong(const QString &path)
+    {
+        QVERIFY(QFile::remove(m_music + '/' + path));
+        QTRY_VERIFY_WITH_TIMEOUT(!m_library->findByPath(path) && !m_library->isScanning(), 10000);
+    }
+    // Looks at all of them and waits until the songs are here, too.
+    void checkPlaylists()
+    {
+        m_playlists->checkAll();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_playlists->isChecking() && m_downloads->pending() == 0, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_library->isScanning(), 10000);
+    }
     QStringList files() const
     {
         QStringList files;
@@ -122,9 +138,11 @@ private slots:
         m_library->setRoot(m_music);
         QVERIFY(finished.wait(10000));
         m_downloads = std::make_unique<Downloads>(*m_library, *m_settings, nullptr);
+        m_playlists = std::make_unique<Playlists>(*m_database, *m_library, *m_downloads, *m_settings, nullptr);
     }
     void cleanup()
     {
+        m_playlists.reset();
         m_downloads.reset();
         m_library.reset();
         m_database.reset();
@@ -484,6 +502,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(at(0, Downloads::ProgressRole).toDouble() > 0.9, 10000);
         QElapsedTimer timer;
         timer.start();
+        m_playlists.reset();
         m_downloads.reset();
         QVERIFY(timer.elapsed() < 1000);
         QCOMPARE(files().size(), 1);
@@ -509,6 +528,180 @@ private slots:
         QCOMPARE(m_downloads->rowCount(), 2);
         QVERIFY(YtDlp::explain("ERROR: [x] y: something\nnever seen").contains("something"));
         QVERIFY(!YtDlp::explain({}).isEmpty());
+
+        // Only what is sure never to work may be given up for good.
+        QVERIFY(YtDlp::isFinal("ERROR: [youtube] x: Private video. Sign in if you've been granted access"));
+        QVERIFY(YtDlp::isFinal("ERROR: [youtube] x: Video unavailable. The uploader has not made this video available in your country"));
+        QVERIFY(!YtDlp::isFinal("ERROR: [youtube] x: Video unavailable. This content isn't available, try again later."));
+        QVERIFY(!YtDlp::isFinal("ERROR: [youtube] x: Video unavailable"));
+        QVERIFY(!YtDlp::isFinal("ERROR: HTTP Error 503: Service Unavailable"));
+        QVERIFY(!YtDlp::isFinal("ERROR: something never seen"));
+        QVERIFY(!YtDlp::isFinal({}));
+    }
+
+    void followingAPlaylist()
+    {
+        putSong("a.m4a", {.title = "Not from the playlist"});
+        putSong("have.m4a", {.title = "Something", .comment = "https://www.youtube.com/watch?v=follow00001"});
+        for (const char *id : {"follow00001", "follow00002", "follow00003", "follow00004"}) {
+            offer(video(id, QString("Song ") + id, "A"));
+        }
+        const auto song = [](const QString &id) { return entry(id, "Song " + id, "A"); };
+        QJsonObject live = song("follow00009");
+        live.insert("live_status", "is_live");
+        live.insert("duration", QJsonValue::Null);
+        offerList("PLfollowed", "Drive: 2024", {song("follow00001"), song("follow00002"), live});
+
+        QSignalSpy messages(m_downloads.get(), &Downloads::message);
+        QCOMPARE(m_playlists->add("https://music.youtube.com/playlist?list=PLfollowed&si=tracking", {}, true), QString());
+        QCOMPARE(m_playlists->count(), 1);
+        QVERIFY(followed(0, Playlists::BusyRole).toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(!m_playlists->isChecking(), 10000);
+        QCOMPARE(followed(0, Playlists::NameRole).toString(), QString("Drive: 2024"));
+        QCOMPARE(followed(0, Playlists::FolderRole).toString(), QString("Drive_ 2024"));
+        QVERIFY2(followedDetail(0).startsWith("Drive_ 2024  ·  checked today at ") && followedDetail(0).endsWith("  ·  new songs: 1"), qPrintable(followedDetail(0)));
+        QTRY_COMPARE_WITH_TIMEOUT(state(0), int(Downloads::Done), 10000);
+        const QString second = "Drive_ 2024/Song follow00002 [(A)].m4a";
+        QCOMPARE(files(), QStringList({second, "a.m4a", "have.m4a"}));
+        QCOMPARE(messages.count(), 1);
+        QTRY_VERIFY(m_library->findByYoutubeId("follow00002"));
+
+        // Nothing new: not even a row or a message.
+        m_downloads->clearFinished();
+        checkPlaylists();
+        QCOMPARE(m_downloads->count(), 0);
+        QCOMPARE(messages.count(), 1);
+        QVERIFY(followedDetail(0).endsWith("  ·  nothing new"));
+
+        // The user deletes two songs, somebody adds one. The deleted ones stay deleted.
+        deleteSong(second);
+        deleteSong("have.m4a");
+        offerList("PLfollowed", "Renamed", {song("follow00001"), song("follow00002"), song("follow00003")});
+        checkPlaylists();
+        QCOMPARE(files(), QStringList({"Drive_ 2024/Song follow00003 [(A)].m4a", "a.m4a"})); // where the others are
+        QCOMPARE(followed(0, Playlists::NameRole).toString(), QString("Renamed"));
+
+        // The same after a restart, now into another folder.
+        m_playlists->setFolder(0, "Elsewhere");
+        m_playlists = std::make_unique<Playlists>(*m_database, *m_library, *m_downloads, *m_settings, nullptr);
+        QCOMPARE(m_playlists->count(), 1);
+        QVERIFY(followedDetail(0).startsWith("Elsewhere  ·  checked today at "));
+        offerList("PLfollowed", "Renamed", {song("follow00004"), song("follow00001"), song("follow00002"), song("follow00003")});
+        checkPlaylists();
+        QCOMPARE(files(), QStringList({"Drive_ 2024/Song follow00003 [(A)].m4a", "Elsewhere/Song follow00004 [(A)].m4a", "a.m4a"}));
+
+        // Its songs can be had again when somebody asks for them.
+        m_downloads->add("https://youtu.be/follow00002");
+        QTRY_VERIFY_WITH_TIMEOUT(files().contains("Song follow00002 [(A)].m4a"), 10000);
+
+        m_playlists->remove(0);
+        QCOMPARE(m_playlists->count(), 0);
+        QCOMPARE(files().size(), 4);
+        QCOMPARE(Playlists(*m_database, *m_library, *m_downloads, *m_settings, nullptr).count(), 0);
+        Statement left = m_database->prepare("SELECT COUNT(*) FROM followed_songs");
+        QVERIFY(left.step());
+        QCOMPARE(left.integer(0), 0);
+    }
+
+    void whatCannotBeFollowed()
+    {
+        QVERIFY(!m_playlists->add("nothing", {}, true).isEmpty());
+        QCOMPARE(m_playlists->add("https://youtu.be/dQw4w9WgXcQ", {}, true), QString("This link leads to a single video, not to a playlist"));
+        const QString endless = m_playlists->add("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ", {}, true);
+        QVERIFY(endless.startsWith("Endless mixes"));
+        QCOMPARE(m_playlists->add("https://www.youtube.com/playlist?list=WL", {}, true), endless);
+        QCOMPARE(m_playlists->count(), 0);
+
+        offer("PLprivate", {{"error", "[youtube:tab] PLprivate: YouTube said: The playlist does not exist."}});
+        QCOMPARE(m_playlists->add("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLprivate", {}, true), QString());
+        QCOMPARE(m_playlists->add("https://www.youtube.com/playlist?list=PLprivate", {}, true), QString("This playlist is here already"));
+        offer("some-song", {{"_type", "video"}, {"title", "Some song"}});
+        QCOMPARE(m_playlists->add("https://example.com/some-song", "Mix", false), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(!m_playlists->isChecking(), 10000);
+        QVERIFY(followed(0, Playlists::FailedRole).toBool());
+        QCOMPARE(followedDetail(0), QString("The playlist does not exist or is private."));
+        QCOMPARE(followedDetail(1), QString("This link does not lead to a playlist"));
+        QCOMPARE(m_downloads->count(), 0);
+
+        // It works as soon as the playlist is public.
+        offerList("PLprivate", "Now public", {});
+        m_playlists->check(0);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_playlists->isChecking(), 10000);
+        QVERIFY(!followed(0, Playlists::FailedRole).toBool());
+        QCOMPARE(followed(0, Playlists::NameRole).toString(), QString("Now public"));
+
+        // Taken away in the middle of a look.
+        QJsonObject slow{{"_type", "playlist"}, {"title", "Slow"}, {"entries", QJsonArray()}, {"wait_info", 30}};
+        offer("PLslow", slow);
+        QCOMPARE(m_playlists->add("https://www.youtube.com/playlist?list=PLslow", {}, true), QString());
+        QTRY_COMPARE(followedDetail(2), QString("Checking what is new…"));
+        m_playlists->check(1);
+        QCOMPARE(followedDetail(1), QString("Waiting"));
+        m_playlists->remove(2);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_playlists->isChecking(), 5000); // the others go on
+
+        const QByteArray program = qgetenv("PULS_YTDLP");
+        qputenv("PULS_YTDLP", "/nowhere/yt-dlp");
+        m_playlists->check(0);
+        qputenv("PULS_YTDLP", program);
+        QCOMPARE(followedDetail(0), YtDlp::missing());
+        QVERIFY(!m_playlists->isChecking());
+    }
+
+    void followingALongPlaylist()
+    {
+        QJsonArray entries;
+        for (int i = 0; i < 55; ++i) {
+            const QString id = QStringLiteral("big%1").arg(i, 8, 10, QLatin1Char('0'));
+            entries.append(entry(id, QStringLiteral("Song number %1").arg(i), "A"));
+            offer(video(id, QStringLiteral("Song number %1").arg(i), "A"));
+        }
+        offerList("PLbig", "Big", entries);
+        QCOMPARE(m_playlists->add("https://www.youtube.com/playlist?list=PLbig", "Mix", false), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_downloads->rowCount(), 56, 10000);
+        QCOMPARE(state(0), int(Downloads::Asking));
+        QVERIFY(followedDetail(0).endsWith("new songs: 55"));
+
+        // Asked twice is not asked better.
+        checkPlaylists();
+        QCOMPARE(m_downloads->rowCount(), 56);
+        QVERIFY(followedDetail(0).endsWith("new songs: 55"));
+
+        // The player ends in the middle. The next time it goes on without asking again.
+        m_downloads->accept(number(0));
+        QTRY_VERIFY_WITH_TIMEOUT(files().size() >= 2, 10000);
+        m_playlists.reset();
+        m_downloads.reset();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_library->isScanning(), 10000);
+        const qsizetype before = files().size();
+        QVERIFY(before < 20);
+        m_downloads = std::make_unique<Downloads>(*m_library, *m_settings, nullptr);
+        m_playlists = std::make_unique<Playlists>(*m_database, *m_library, *m_downloads, *m_settings, nullptr);
+        m_playlists->checkAll();
+        QTRY_VERIFY_WITH_TIMEOUT(files().size() > before, 10000);
+        QCOMPARE(state(0), int(Downloads::Loading));
+        m_downloads->cancel(number(0));
+        QTRY_COMPARE_WITH_TIMEOUT(m_downloads->pending(), 0, 10000);
+    }
+
+    // What failed for good is left alone the next time, the rest is tried again.
+    void followedSongsThatFail()
+    {
+        putSong("similar.m4a", {.title = "Vance Joy - Riptide"});
+        offerList("PLfailing", "Failing", {entry("failing0001", "Private", "A"), entry("failing0002", "Unlucky", "A"),
+                                           entry("failing0003", "Vance Joy - Riptide (Official Video)", "Vance Joy")});
+        offer("failing0001", {{"error", "[youtube] failing0001: Private video. Sign in if you've been granted access to this video"}});
+        offer("failing0002", {{"error", "[youtube] failing0002: Unable to download API page: timed out"}});
+        QCOMPARE(m_playlists->add("https://www.youtube.com/playlist?list=PLfailing", {}, false), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_downloads->rowCount(), 4, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(state(0), int(Downloads::Failed), 10000);
+        QCOMPARE(state(3), int(Downloads::Known)); // offered once, somebody may want it anyway
+        m_downloads->clearFinished();
+        offer(video("failing0001", "Private", "A"));
+        offer(video("failing0002", "Unlucky", "A"));
+        checkPlaylists();
+        QCOMPARE(m_downloads->rowCount(), 2);
+        QCOMPARE(files(), QStringList({"Unlucky [(A)].m4a", "similar.m4a"}));
     }
 
     void realDownload()

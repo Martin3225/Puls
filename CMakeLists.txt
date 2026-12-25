@@ -88,6 +88,7 @@ qt_add_qml_module(puls-app
         src/app/listening.cpp src/app/listening.h
         src/app/mixlist.cpp src/app/mixlist.h
         src/app/phonesync.cpp src/app/phonesync.h
+        src/app/playlists.cpp src/app/playlists.h
         src/app/previews.cpp src/app/previews.h
         src/app/tagform.cpp src/app/tagform.h
         src/app/videolinks.cpp src/app/videolinks.h

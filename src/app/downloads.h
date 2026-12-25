@@ -3,6 +3,7 @@
 #include <QAbstractListModel>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QSet>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
@@ -78,6 +79,25 @@ public:
     Q_INVOKABLE QStringList folders() const; // inside the library, the first one is the library itself
     Q_INVOKABLE void checkAvailable() { emit availableChanged(); }
 
+    // A playlist that is being followed, see Playlists.
+    struct Order
+    {
+        QString link;
+        QString folder;
+        QSet<QString> settled; // songs that have had their turn, they are not even looked at
+        bool whole = false; // wanted without asking, however many songs there are
+    };
+    struct Answer
+    {
+        int fresh = 0; // songs that are on their way, or wait for a yes
+        QStringList settled; // songs that are in the library already
+    };
+    // Gets the new songs of a playlist from what yt-dlp has said about it. Without any there is no row.
+    Answer addSongs(const Order &order, const QJsonObject &info);
+    // What yt-dlp calls a playlist, and the folder of its own inside another one.
+    static QString nameOf(const QJsonObject &list);
+    static QString folderFor(const QJsonObject &list, const QString &parent);
+
     static QStringList linksIn(const QString &text);
     // Tags from what yt-dlp knows about the video.
     static TagChanges tagsFor(const QJsonObject &info);
@@ -88,6 +108,9 @@ signals:
     void availableChanged();
     void countsChanged();
     void message(const QString &text);
+    // Of a playlist: a song that is in the library now or can never be, and a yes to all of them.
+    void settled(const QString &list, const QString &song);
+    void accepted(const QString &list);
 
 private:
     struct Item
@@ -114,6 +137,18 @@ private:
         int skipped = 0; // songs of a playlist that were there already
         int trackNumber = 0;
         QString album;
+
+        // What tells it from the other songs of a playlist.
+        QString key() const { return videoId.isEmpty() ? link : videoId; }
+    };
+    struct Songs
+    {
+        std::vector<Item> items;
+        int fresh = 0;
+        int busy = 0; // on their way already
+        int skipped = 0; // in the library
+        int gone = 0; // nobody can have them
+        QStringList settled;
     };
     struct Job;
 
@@ -128,6 +163,10 @@ private:
     void look(Item &item);
     void looked(Job &job, bool ok);
     void lookedAtList(int number, const QJsonObject &info);
+    Songs readList(Item &list, const QJsonObject &info, const QSet<QString> &settled);
+    void offerSongs(int list, Songs songs, bool whole);
+    void settle(const Item &song);
+    void fail(Item &item, const QByteArray &errors);
     void load(Item &item, const QByteArray &info);
     void readProgress(Job &job);
     void loaded(Job &job, bool ok);

@@ -50,6 +50,7 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 - **Phone sync** both ways over KDE Connect, which deletes nothing without asking
 - **Videos** in place of the cover, for songs that link to one
 - **Downloads** from a pasted link, with the cover and tags filled in
+- **Playlist sync** from YouTube: what you add there appears in your library, at every start if you like
 - **Tag editor** that never changes the date of a file
 
 ## Under the hood

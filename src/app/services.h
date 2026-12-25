@@ -9,6 +9,7 @@
 #include "downloads.h"
 #include "mixlist.h"
 #include "phonesync.h"
+#include "playlists.h"
 #include "settings.h"
 #include "soundsettings.h"
 #include "videolinks.h"
@@ -41,6 +42,7 @@ struct Services
     Visualizer visualizer;
     VideoLinks videoLinks;
     Downloads downloads;
+    Playlists playlists;
     MixList mixes;
     PhoneSync phoneSync;
 

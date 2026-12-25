@@ -213,7 +213,8 @@ const Track *Library::findByPath(const QString &path) const
 const Track *Library::findSimilar(const Recording &recording) const
 {
     const auto found = std::find_if(m_tracks.begin(), m_tracks.end(), [&recording](const Track &track) {
-        return !track.missing && recording.isSameAs(track.shownTitle(), track.shownArtist(), track.duration / 1000.0);
+        const double seconds = track.duration / 1000.0;
+        return !track.missing && recording.isAsLongAs(seconds) && recording.isSameAs(track.shownTitle(), track.shownArtist(), seconds);
     });
     return found == m_tracks.end() ? nullptr : &*found;
 }

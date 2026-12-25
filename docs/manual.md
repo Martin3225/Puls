@@ -26,6 +26,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 - **Library:** folders work as playlists. Songs are sorted by the time of the last change of the file, newest first, unless you choose otherwise. Ctrl+F shows the search and Esc closes it. Sorting and the choice between a list and covers are in the menu on the right of the tabs.
 - **Video:** songs with a link to YouTube in their metadata, or at least with the address of a thumbnail, can show the video in the place of the cover. A click enlarges it to the whole window. The sound always comes from the file on the disk.
 - **Downloads:** paste a link to a video or a playlist (Ctrl+V anywhere in the window). It saves an m4a with the whole thumbnail, title, artist, description and link. What is already in the library is skipped: Puls knows it by the link, and if there is none, by the title and the length.
+- **Synced playlists:** add a link to a playlist on the page Downloads and choose where its songs belong. Whatever is added to it on YouTube is then downloaded with one click, or at every start if you turn that on. It goes one way only: Puls deletes nothing when a song leaves the playlist, and a song that you have deleted does not come back. The playlist has to be public or unlisted, because Puls does not sign in anywhere. Live streams are left out.
 - **Statistics:** they count from the first start. A song counts as played after half of it or four minutes.
 - **Mixes:** completely random, by mood, by listening, and by your own rules. Moods need the songs to be measured; you start that yourself, or let Puls do it for every new song in Settings under Library.
 - **Phone:** synchronisation both ways over KDE Connect and rsync. First it shows what is going to happen, and it deletes nothing until you choose and confirm it. When a song has changed on both sides, it asks which version is right. When the sides keep songs in different folders, you choose whose arrangement is right and the other side follows it. What is only on one side can be deleted instead of copied. Every choice can be made for all songs at once, or with a click just for one. The music can be in the internal storage or on a memory card. The folder is named after the one in the computer (`Music/My songs`) until you enter another one, and when it is missing in the phone, Puls creates it if you ask for it.
@@ -64,7 +65,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 | Place | Contents |
 | --- | --- |
 | `~/.config/puls/puls.conf` | settings |
-| `~/.local/share/puls/puls.db` | statistics, ratings, moods, mixes (SQLite) |
+| `~/.local/share/puls/puls.db` | statistics, ratings, moods, mixes, synced playlists (SQLite) |
 | `~/.cache/puls` | small covers, can be deleted at any time |
 
 ## For development

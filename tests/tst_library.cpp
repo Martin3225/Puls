@@ -128,6 +128,14 @@ private slots:
     {
         QCOMPARE(youtubeIdIn("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), QString("dQw4w9WgXcQ"));
         QCOMPARE(youtubeIdIn("https://music.youtube.com/watch?list=RD1&v=dQw4w9WgXcQ&t=3"), QString("dQw4w9WgXcQ"));
+        const QString list = "https://www.youtube.com/playlist?list=PLabc-1";
+        QCOMPARE(youtubeListIn("https://www.youtube.com/playlist?list=PLabc-1&si=tracking"), list);
+        QCOMPARE(youtubeListIn("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc-1&index=3"), list);
+        QCOMPARE(youtubeListIn("https://youtu.be/dQw4w9WgXcQ?list=PLabc-1"), list);
+        QCOMPARE(youtubeListIn("https://youtu.be/dQw4w9WgXcQ"), QString());
+        QCOMPARE(youtubeListIn("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ"), QString());
+        QCOMPARE(youtubeListIn("https://www.youtube.com/playlist?list=WL"), QString());
+        QCOMPARE(youtubeListIn("https://example.com/playlist?list=PLabc-1"), QString());
         QCOMPARE(youtubeIdIn("viz youtu.be/dQw4w9WgXcQ?si=abc"), QString("dQw4w9WgXcQ"));
         QCOMPARE(youtubeIdIn("https://youtube.com/shorts/dQw4w9WgXcQ"), QString("dQw4w9WgXcQ"));
         QCOMPARE(youtubeIdIn("https://i1.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"), QString("dQw4w9WgXcQ"));
@@ -838,6 +846,27 @@ private slots:
         QVERIFY(quiet * fixture.byPath("quiet.m4a")->peak <= 1.0);
     }
 
+    // The statistics of those who have used an older version stay where they are.
+    void databaseOfAnOlderVersion()
+    {
+        QTemporaryDir folder;
+        const QString file = folder.filePath("puls.db");
+        {
+            Database database(file);
+            database.script("DROP TABLE followed_songs; DROP TABLE followed; PRAGMA user_version=1;"
+                            "INSERT INTO tracks (id, path, size, mtime) VALUES (7, 'a.m4a', 1, 1);"
+                            "INSERT INTO plays (track, started, heard, complete) VALUES (7, 1, 1, 1);");
+        }
+        for (int start = 0; start < 2; ++start) {
+            Database database(file);
+            Statement query = database.prepare("SELECT (SELECT COUNT(*) FROM plays WHERE track = 7), (SELECT COUNT(*) FROM followed)");
+            QVERIFY(query.step());
+            QCOMPARE(query.integer(0), 1);
+            QCOMPARE(query.integer(1), 0);
+        }
+    }
+
+    // What cannot be read is not measured again and again, but a song whose disk is gone waits for it.
     void measuringWhatIsNotThere()
     {
         Fixture fixture;

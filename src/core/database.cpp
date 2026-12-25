@@ -108,6 +108,24 @@ CREATE TABLE synced (
 ) WITHOUT ROWID;
 )";
 
+// Playlists from the internet that the library follows. The folder is NULL until the first look says
+// how the playlist is called. `followed_songs` have had their turn, so what the user deletes stays deleted.
+constexpr const char *kSchema2 = R"(
+CREATE TABLE followed (
+    id INTEGER PRIMARY KEY,
+    link TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    folder TEXT,
+    whole INTEGER NOT NULL DEFAULT 0,
+    checked INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE followed_songs (
+    playlist INTEGER NOT NULL REFERENCES followed(id) ON DELETE CASCADE,
+    song TEXT NOT NULL,
+    PRIMARY KEY (playlist, song)
+) WITHOUT ROWID;
+)";
+
 } // namespace
 
 Statement::Statement(sqlite3 *database, const char *sql)
@@ -238,13 +256,16 @@ void Database::migrate()
         query.step();
         return query.integer(0);
     };
-    if (version() >= 1) {
+    if (version() >= 2) {
         return;
     }
     Transaction transaction(*this);
     if (version() < 1) {
         script(kSchema1);
-        script("PRAGMA user_version=1");
+    }
+    if (version() < 2) {
+        script(kSchema2);
+        script("PRAGMA user_version=2");
     }
     transaction.commit();
 }

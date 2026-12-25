@@ -159,6 +159,17 @@
     </message>
 </context>
 <context>
+    <name>FolderMenu</name>
+    <message>
+        <source>A folder with its name</source>
+        <translation>Složka s jeho názvem</translation>
+    </message>
+    <message>
+        <source>Main folder</source>
+        <translation>Hlavní složka</translation>
+    </message>
+</context>
+<context>
     <name>GroupsPage</name>
     <message>
         <source>Search folders</source>
@@ -695,6 +706,88 @@
     <message>
         <source>%1 selected</source>
         <translation>%1 vybrané</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistCard</name>
+    <message>
+        <source>Synced playlists</source>
+        <translation>Synchronizované playlisty</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>Zkontrolovat teď</translation>
+    </message>
+    <message>
+        <source>Folder for new songs</source>
+        <translation>Složka pro nové skladby</translation>
+    </message>
+    <message>
+        <source>Stop syncing</source>
+        <translation>Přestat synchronizovat</translation>
+    </message>
+    <message>
+        <source>%1 is no longer synced, the songs stay</source>
+        <translation>%1 se už nesynchronizuje, skladby zůstávají</translation>
+    </message>
+    <message>
+        <source>Download new songs at every start</source>
+        <translation>Stahovat nové skladby při každém spuštění</translation>
+    </message>
+    <message>
+        <source>Puls looks into the playlists by itself, quietly in the background</source>
+        <translation>Puls se do playlistů podívá sám, potichu na pozadí</translation>
+    </message>
+    <message>
+        <source>Check all now</source>
+        <translation>Zkontrolovat všechny</translation>
+    </message>
+    <message>
+        <source>Add a playlist</source>
+        <translation>Přidat playlist</translation>
+    </message>
+    <message>
+        <source>What you add to it on YouTube gets into your library. Nothing is ever deleted here, and what you delete yourself does not come back.</source>
+        <translation>Co do něj na YouTube přidáš, dostane se ti do knihovny. Tady se nikdy nic nemaže, a co smažeš ty, to se nevrátí.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Přidat</translation>
+    </message>
+</context>
+<context>
+    <name>PlaylistDialog</name>
+    <message>
+        <source>Sync a playlist</source>
+        <translation>Synchronizovat playlist</translation>
+    </message>
+    <message>
+        <source>Link to a playlist</source>
+        <translation>Odkaz na playlist</translation>
+    </message>
+    <message>
+        <source>Save to</source>
+        <translation>Ukládat do</translation>
+    </message>
+    <message>
+        <source>A folder with its name</source>
+        <translation>Složka s jeho názvem</translation>
+    </message>
+    <message>
+        <source>Main folder</source>
+        <translation>Hlavní složka</translation>
+    </message>
+    <message>
+        <source>The playlist has to be public or unlisted. Songs that you already have are not downloaded again.</source>
+        <translation>Playlist nesmí být soukromý, stačí neveřejný. Skladby, které už máš, se znovu nestahují.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Přidat</translation>
     </message>
 </context>
 <context>
@@ -1338,6 +1431,61 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
     <message>
         <source>The sound server PipeWire does not respond.</source>
         <translation>Zvukový server PipeWire neodpovídá.</translation>
+    </message>
+</context>
+<context>
+    <name>Puls::Playlists</name>
+    <message>
+        <source>Checking what is new…</source>
+        <translation>Zjišťuji, co je nového…</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Čeká</translation>
+    </message>
+    <message>
+        <source>Not checked yet</source>
+        <translation>Ještě nezkontrolováno</translation>
+    </message>
+    <message>
+        <source>checked %1 at %2</source>
+        <translation>zkontrolováno %1 v %2</translation>
+    </message>
+    <message>
+        <source>Main folder</source>
+        <translation>Hlavní složka</translation>
+    </message>
+    <message>
+        <source>This is not a link</source>
+        <translation>Tohle není odkaz</translation>
+    </message>
+    <message>
+        <source>Endless mixes and private lists such as Watch later cannot be synced</source>
+        <translation>Nekonečné mixy a soukromé seznamy, jako je Přehrát později, synchronizovat nejdou</translation>
+    </message>
+    <message>
+        <source>This link leads to a single video, not to a playlist</source>
+        <translation>Tenhle odkaz vede na jedno video, ne na playlist</translation>
+    </message>
+    <message>
+        <source>This playlist is here already</source>
+        <translation>Tenhle playlist už tu je</translation>
+    </message>
+    <message>
+        <source>The playlist cannot be saved</source>
+        <translation>Playlist se nedaří uložit</translation>
+    </message>
+    <message>
+        <source>new songs: %1</source>
+        <translation>nových skladeb: %1</translation>
+    </message>
+    <message>
+        <source>nothing new</source>
+        <translation>nic nového</translation>
+    </message>
+    <message>
+        <source>This link does not lead to a playlist</source>
+        <translation>Tenhle odkaz nevede na playlist</translation>
     </message>
 </context>
 <context>

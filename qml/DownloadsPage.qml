@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Puls
 
-// Songs from links.
+// Songs from links and from the playlists that the library follows.
 Item {
     id: root
 
@@ -129,6 +129,53 @@ Item {
         clip: true
         model: Downloads
         delegate: DownloadRow {}
+        header: Item {
+            width: view.width
+            height: playlists.implicitHeight + 20
+
+            PlaylistCard {
+                id: playlists
+
+                x: 14
+                y: 6
+                width: parent.width - 28
+            }
+        }
+        footer: Item {
+            width: view.width
+            height: visible ? hint.height + 60 : 0
+            visible: Downloads.count === 0 && Downloads.available
+
+            Column {
+                id: hint
+
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 60, 420)
+                spacing: 10
+
+                Icon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: "download"
+                    size: 40
+                    color: Theme.faint
+                }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: qsTr("Copy a link and press Ctrl+V anywhere in the window")
+                    font.weight: Font.Medium
+                }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: 13
+                    text: qsTr("The sound is saved as m4a with the whole thumbnail, title, artist, description and link. What you already have in the library is skipped.")
+                }
+            }
+        }
         ScrollBar.vertical: SlimScroll {
             inset: header.shown
         }
@@ -137,54 +184,13 @@ Item {
             flick: view
             step: 150
         }
-        Column {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 60, 420)
-            spacing: 10
-            visible: Downloads.count === 0 && Downloads.available
-
-            Icon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                name: "download"
-                size: 40
-                color: Theme.faint
-            }
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: qsTr("Copy a link and press Ctrl+V anywhere in the window")
-                font.weight: Font.Medium
-            }
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                color: Theme.dim
-                font.pixelSize: 13
-                text: qsTr("The sound is saved as m4a with the whole thumbnail, title, artist, description and link. What you already have in the library is skipped.")
-            }
-        }
     }
 
-    DropMenu {
+    FolderMenu {
         id: folderMenu
 
-        property var folders: []
-
         height: Math.min(implicitHeight, root.height - 60)
-        onAboutToShow: folders = Downloads.folders()
-
-        Repeater {
-            model: folderMenu.folders
-
-            MenuEntry {
-                required property string modelData
-
-                text: modelData || qsTr("Main folder")
-                iconName: modelData === Settings.downloadFolder ? "check" : "folder"
-                onTriggered: Settings.downloadFolder = modelData
-            }
-        }
+        current: Settings.downloadFolder
+        onChosen: folder => Settings.downloadFolder = folder
     }
 }

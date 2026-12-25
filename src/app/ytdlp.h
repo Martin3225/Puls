@@ -14,5 +14,7 @@ void start(QProcess &process, const QStringList &arguments);
 
 // The last error of yt-dlp in words that say what to do about it.
 QString explain(const QByteArray &errors);
+// Whether the video cannot be had at all, so that there is no sense in trying it again.
+bool isFinal(const QByteArray &errors);
 
 } // namespace Puls::YtDlp

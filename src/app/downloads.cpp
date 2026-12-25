@@ -18,8 +18,6 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTemporaryDir>
-#include <QUrl>
-#include <QUrlQuery>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -79,6 +77,9 @@ QString withoutLabels(const QString &title)
     clean = clean.simplified();
     return clean.isEmpty() ? title.simplified() : clean;
 }
+
+// YouTube Music makes a playlist from every album and puts this in front of its name.
+constexpr QStringView kAlbum = u"Album - ";
 
 struct Placed
 {
@@ -359,14 +360,9 @@ int Downloads::add(const QString &text)
         item.link = link;
         item.folder = m_settings.downloadFolder();
         item.videoId = youtubeIdIn(link);
-        const QString list = QUrlQuery(QUrl(link)).queryItemValue(QStringLiteral("list"));
         if (!item.videoId.isEmpty()) {
             item.link = youtubeLink(item.videoId);
-            // Endless mixes and lists that belong to an account are not worth offering.
-            const bool endless = list.startsWith(u"RD") && !list.startsWith(u"RDCLAK");
-            if (!list.isEmpty() && !endless && list != u"WL" && list != u"LL" && list != u"LM") {
-                item.listLink = QStringLiteral("https://www.youtube.com/playlist?list=") + list;
-            }
+            item.listLink = youtubeListIn(link);
         }
         if (std::any_of(items.begin(), items.end(), [&item](const Item &other) { return isSameVideo(item, other); })) {
             continue; // written in two ways
@@ -441,6 +437,7 @@ bool Downloads::dropKnown(Item &item)
         return false;
     }
     setState(item, Known, QString(item.note));
+    settle(item);
     finishList(item.list);
     return true;
 }
@@ -500,6 +497,7 @@ void Downloads::accept(int number)
                 setState(song, Waiting);
             }
         }
+        emit accepted(item->link);
     } else if (item->state == Known) {
         item->accepted = true;
         item->track = 0;
@@ -667,7 +665,7 @@ void Downloads::looked(Job &job, bool ok)
     }
     const QJsonObject info = QJsonDocument::fromJson(output.trimmed()).object();
     if (!ok && info.isEmpty()) {
-        setState(*item, Failed, YtDlp::explain(errors));
+        fail(*item, errors);
         next();
         return;
     }
@@ -686,6 +684,7 @@ void Downloads::looked(Job &job, bool ok)
     }
     if (info.value(u"is_live").toBool()) {
         setState(*item, Failed, tr("This is a live stream, it cannot be downloaded."));
+        finishList(item->list);
     } else if (!dropKnown(*item)) {
         load(*item, output);
     }
@@ -695,21 +694,50 @@ void Downloads::looked(Job &job, bool ok)
 void Downloads::lookedAtList(int number, const QJsonObject &info)
 {
     Item *list = find(number);
-    list->isList = true;
-    list->examined = true;
-    list->title = first(info, {"title"});
-    if (list->title.isEmpty()) {
-        list->title = tr("Playlist");
-    }
-    list->channel = withoutTopic(first(info, {"channel", "uploader"}));
-    const bool isAlbum = list->title.startsWith(u"Album - ");
-    const QString name = isAlbum ? list->title.mid(8) : list->title;
-    QString folder = list->folder;
     if (m_settings.splitPlaylists()) {
-        const QString own = safeName(name, 120);
-        folder = folder.isEmpty() ? own : folder + u'/' + own;
+        list->folder = folderFor(info, list->folder);
     }
-    list->folder = folder;
+    offerSongs(number, readList(*list, info, {}), false);
+}
+
+Downloads::Answer Downloads::addSongs(const Order &order, const QJsonObject &info)
+{
+    Item list;
+    list.number = ++m_lastNumber;
+    list.link = order.link;
+    list.folder = order.folder;
+    Songs songs = readList(list, info, order.settled);
+    const Answer answer{songs.fresh + songs.busy, songs.settled};
+    if (!songs.items.empty()) {
+        std::vector<Item> heading;
+        heading.push_back(list);
+        insert(0, std::move(heading));
+        offerSongs(list.number, std::move(songs), order.whole);
+        next();
+    }
+    return answer;
+}
+
+QString Downloads::nameOf(const QJsonObject &list)
+{
+    const QString title = first(list, {"title"});
+    return title.isEmpty() ? tr("Playlist") : title.startsWith(kAlbum) ? title.mid(kAlbum.size()) : title;
+}
+
+QString Downloads::folderFor(const QJsonObject &list, const QString &parent)
+{
+    const QString own = safeName(nameOf(list), 120);
+    return parent.isEmpty() ? own : parent + u'/' + own;
+}
+
+// Fills in the heading and gives the songs that belong under it.
+Downloads::Songs Downloads::readList(Item &list, const QJsonObject &info, const QSet<QString> &settled)
+{
+    list.isList = true;
+    list.examined = true;
+    list.title = nameOf(info);
+    list.channel = withoutTopic(first(info, {"channel", "uploader"}));
+    const bool isAlbum = first(info, {"title"}).startsWith(kAlbum);
 
     // A channel is a list of lists.
     std::vector<QJsonObject> entries;
@@ -725,64 +753,101 @@ void Downloads::lookedAtList(int number, const QJsonObject &info)
     };
     collect(collect, info);
 
-    std::vector<Item> songs;
-    int skipped = 0;
-    int gone = 0;
-    int fresh = 0;
+    Songs songs;
     for (const QJsonObject &entry : entries) {
         Item song;
         song.link = entry.value(u"url").toString();
         if (song.link.isEmpty()) {
             song.link = entry.value(u"webpage_url").toString();
         }
-        song.title = first(entry, {"title"});
-        if (song.link.isEmpty() || song.title == u"[Private video]" || song.title == u"[Deleted video]") {
-            ++gone;
-            continue;
-        }
         song.videoId = youtubeIdIn(song.link);
         if (!song.videoId.isEmpty()) {
             song.link = youtubeLink(song.videoId);
         }
-        const auto twice = [&song](const Item &other) { return isSameVideo(song, other) && other.state != Failed && other.state != Cancelled; };
-        if (m_library.findByYoutubeId(song.videoId) || std::any_of(songs.begin(), songs.end(), twice)
-            || std::any_of(m_items.begin(), m_items.end(), twice)) {
-            ++skipped;
+        if (settled.contains(song.key())) {
+            continue;
+        }
+        song.title = first(entry, {"title"});
+        const QString live = entry.value(u"live_status").toString(); // a broadcast would never end
+        if (song.link.isEmpty() || song.title == u"[Private video]" || song.title == u"[Deleted video]" || live == u"is_live" || live == u"is_upcoming") {
+            ++songs.gone;
+            continue;
+        }
+        const auto same = [&song](const Item &other) { return isSameVideo(song, other); };
+        const auto busy = std::find_if(m_items.begin(), m_items.end(), [&same](const Item &other) { return same(other) && other.state < Done; });
+        if (busy != m_items.end()) {
+            ++songs.busy;
+            ++songs.skipped;
+            continue;
+        }
+        if (m_library.findByYoutubeId(song.videoId)) {
+            songs.settled.append(song.key());
+            ++songs.skipped;
+            continue;
+        }
+        if (std::any_of(songs.items.begin(), songs.items.end(), same)
+            || std::any_of(m_items.begin(), m_items.end(), [&same](const Item &other) { return same(other) && (other.state == Done || other.state == Known); })) {
+            ++songs.skipped;
             continue;
         }
         song.number = ++m_lastNumber;
-        song.list = number;
+        song.list = list.number;
         // Without a title it still has to be found out what it is.
         song.examined = !song.title.isEmpty();
         song.channel = withoutTopic(first(entry, {"channel", "uploader"}));
         song.seconds = entry.value(u"duration").toDouble();
-        song.folder = folder;
+        song.folder = list.folder;
         if (isAlbum) {
-            song.album = name;
+            song.album = list.title;
             song.trackNumber = static_cast<int>(&entry - entries.data()) + 1;
         }
         const QJsonArray pictures = entry.value(u"thumbnails").toArray();
         song.picture = !song.videoId.isEmpty() ? Previews::youtube(song.videoId).constLast() : pictures.last().toObject().value(u"url").toString();
-        if (!isKnown(song)) {
-            ++fresh;
+        if (isKnown(song)) {
+            songs.settled.append(song.key());
+        } else {
+            ++songs.fresh;
         }
-        songs.push_back(std::move(song));
+        songs.items.push_back(std::move(song));
     }
-    list->skipped = skipped;
-    if (fresh > kAskAbove) {
-        for (Item &song : songs) {
+    list.skipped = songs.skipped;
+    return songs;
+}
+
+void Downloads::offerSongs(int number, Songs songs, bool whole)
+{
+    Item &list = *find(number);
+    if (songs.fresh > kAskAbove && !whole) {
+        for (Item &song : songs.items) {
             if (song.state == Waiting) {
                 song.state = Asking;
             }
         }
-        QString note = tr("New songs: %1").arg(fresh);
-        setState(*list, Asking, skipped ? note + tr("  ·  %1 already in the library").arg(skipped) : note);
-    } else if (fresh > 0) {
-        setState(*list, Loading);
+        const QString note = tr("New songs: %1").arg(songs.fresh);
+        setState(list, Asking, songs.skipped ? note + tr("  ·  %1 already in the library").arg(songs.skipped) : note);
+    } else if (songs.fresh > 0) {
+        setState(list, Loading);
     } else {
-        setState(*list, Done, skipped || !songs.empty() ? tr("Everything is already in the library") : gone ? tr("The videos in the playlist are no longer available") : tr("The playlist is empty"));
+        setState(list, Done, songs.skipped || !songs.items.empty() ? tr("Everything is already in the library") : songs.gone ? tr("The videos in the playlist are no longer available") : tr("The playlist is empty"));
     }
-    insert(rowOf(number) + 1, std::move(songs));
+    insert(rowOf(number) + 1, std::move(songs.items));
+}
+
+void Downloads::fail(Item &item, const QByteArray &errors)
+{
+    setState(item, Failed, YtDlp::explain(errors));
+    if (YtDlp::isFinal(errors)) {
+        settle(item);
+    }
+    finishList(item.list);
+}
+
+// Tells whoever follows the playlist of this song.
+void Downloads::settle(const Item &song)
+{
+    if (const Item *list = song.list ? find(song.list) : nullptr) {
+        emit settled(list->link, song.key());
+    }
 }
 
 void Downloads::load(Item &item, const QByteArray &info)
@@ -858,8 +923,7 @@ void Downloads::loaded(Job &job, bool ok)
         }
     }
     if (!ok || file.isEmpty() || info.isEmpty()) {
-        setState(*item, Failed, YtDlp::explain(job.errors));
-        finishList(item->list);
+        fail(*item, job.errors);
         next();
         return;
     }
@@ -909,6 +973,7 @@ void Downloads::save(int number, std::shared_ptr<Job> job, const QJsonObject &in
             item->folder = result.path.section(u'/', 0, -2);
             const QString title = item->title;
             setState(*item, Done);
+            settle(*item);
             m_library.rescan();
             if (!list) {
                 emit message(tr("Downloaded: %1").arg(title));

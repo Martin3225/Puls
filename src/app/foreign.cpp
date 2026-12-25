@@ -27,6 +27,12 @@ Downloads *Downloads::create(QQmlEngine *, QJSEngine *)
     return &services().downloads;
 }
 
+Playlists *Playlists::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(&services().playlists, QJSEngine::CppOwnership);
+    return &services().playlists;
+}
+
 MixList *MixList::create(QQmlEngine *, QJSEngine *)
 {
     QJSEngine::setObjectOwnership(&services().mixes, QJSEngine::CppOwnership);

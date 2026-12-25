@@ -11,10 +11,16 @@
 #include <QSaveFile>
 #include <QThreadPool>
 
+#include <chrono>
+
+using namespace std::chrono_literals;
+
 namespace Puls
 {
 namespace
 {
+
+constexpr auto kCalmStart = 3s; // the window comes first
 
 Services *g_services = nullptr;
 
@@ -63,6 +69,7 @@ Services::Services()
     , visualizer(player, app, nullptr)
     , videoLinks(settings, nullptr)
     , downloads(library, settings, nullptr)
+    , playlists(database, library, downloads, settings, nullptr)
     , mixes(*this, nullptr)
     , phoneSync(database, library, settings, nullptr)
 {
@@ -107,6 +114,10 @@ Services::Services()
     QObject::connect(&player, &Player::problem, &app, [this](const QString &message) { app.notify(message); });
 
     QObject::connect(&downloads, &Downloads::message, &app, [this](const QString &message) { app.notify(message); });
+
+    if (settings.syncAtStart()) {
+        QTimer::singleShot(kCalmStart, &playlists, &Playlists::checkAll);
+    }
 
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(3000);

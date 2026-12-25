@@ -1,6 +1,8 @@
 #include "track.h"
 
 #include <QRegularExpression>
+#include <QUrl>
+#include <QUrlQuery>
 
 #include <cmath>
 
@@ -78,9 +80,14 @@ Recording::Recording(const QString &title, const QString &artist, double seconds
 {
 }
 
+bool Recording::isAsLongAs(double seconds) const
+{
+    return m_seconds >= 1.0 && std::abs(seconds - m_seconds) <= 3.0;
+}
+
 bool Recording::isSameAs(const QString &title, const QString &artist, double seconds) const
 {
-    if (m_title.isEmpty() || m_seconds < 1.0 || std::abs(seconds - m_seconds) > 3.0) {
+    if (m_title.isEmpty() || !isAsLongAs(seconds)) {
         return false;
     }
     const QSet<QString> other = wordsOf(bareTitle(title));
@@ -98,6 +105,18 @@ QString youtubeIdIn(const QString &text)
 QString youtubeLink(const QString &id)
 {
     return QStringLiteral("https://www.youtube.com/watch?v=") + id;
+}
+
+QString youtubeListIn(const QString &link)
+{
+    const QUrl url(link);
+    static const QRegularExpression host(QStringLiteral("(?:^|\\.)(?:youtube\\.com|youtu\\.be)$"), QRegularExpression::CaseInsensitiveOption);
+    const QString list = QUrlQuery(url).queryItemValue(QStringLiteral("list"));
+    const bool endless = list.startsWith(u"RD") && !list.startsWith(u"RDCLAK");
+    if (list.isEmpty() || endless || list == u"WL" || list == u"LL" || list == u"LM" || !host.match(url.host()).hasMatch()) {
+        return {};
+    }
+    return QStringLiteral("https://www.youtube.com/playlist?list=") + list;
 }
 
 QString linkIn(const QString &text)

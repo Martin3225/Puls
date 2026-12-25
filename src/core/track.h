@@ -69,6 +69,8 @@ class Recording
 public:
     Recording(const QString &title, const QString &artist, double seconds);
     bool isSameAs(const QString &title, const QString &artist, double seconds) const;
+    // Rules most of the others out before anybody has to look at their names.
+    bool isAsLongAs(double seconds) const;
 
 private:
     QSet<QString> m_title;
@@ -80,6 +82,9 @@ private:
 // is all that some downloaders leave in the file.
 QString youtubeIdIn(const QString &text);
 QString youtubeLink(const QString &id);
+// The playlist that a link to YouTube leads to or a video was opened from. Endless mixes and lists that
+// belong to an account, such as Watch later, give nothing: nobody else can read them.
+QString youtubeListIn(const QString &link);
 // First http(s) link in the text.
 QString linkIn(const QString &text);
 

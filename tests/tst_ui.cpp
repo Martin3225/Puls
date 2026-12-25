@@ -1548,6 +1548,99 @@ private slots:
         qunsetenv("PULS_PREVIEWS");
     }
 
+    void playlists()
+    {
+        QTemporaryDir offer;
+        qputenv("PULS_YTDLP", QFINDTESTDATA("tests/fake-yt-dlp").toUtf8());
+        qputenv("FAKE_VIDEOS", offer.path().toUtf8());
+        qputenv("PULS_PREVIEWS", ("file://" + offer.path()).toUtf8());
+        const auto restore = qScopeGuard([] {
+            qunsetenv("PULS_YTDLP");
+            qunsetenv("PULS_PREVIEWS");
+        });
+        const auto write = [&offer](const QString &id, const QJsonObject &info) {
+            QFile file(offer.filePath(id + ".json"));
+            return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(info).toJson()) > 0;
+        };
+        for (const Track &track : m_services->library.tracks()) {
+            if (!track.missing && track.path.endsWith(".m4a")) {
+                QVERIFY(QFile::copy(m_services->library.absolutePath(track), offer.filePath("song.m4a")));
+                break;
+            }
+        }
+        const QString id = "uifollow001";
+        const QJsonObject song{{"_type", "video"}, {"id", id}, {"title", "Added on YouTube"}, {"channel", "Somebody"}, {"duration", 200},
+                               {"url", youtubeLink(id)}, {"webpage_url", youtubeLink(id)}, {"upload_date", "20260101"}};
+        QVERIFY(write(id, song));
+        QVERIFY(write("PLuifollow", {{"_type", "playlist"}, {"title", "Na cestu"}, {"entries", QJsonArray{song}}}));
+
+        Playlists &playlists = m_services->playlists;
+        QGuiApplication::clipboard()->setText("something else");
+        QVERIFY(click("Downloads"));
+        QTest::qWait(300);
+        picture("42-playlists-none");
+        QVERIFY(click("Add"));
+        QTest::qWait(300);
+        QCOMPARE(typed(), QString());
+        QTest::keyClick(m_window, 'x');
+        QTest::keyClick(m_window, Qt::Key_Return);
+        QTest::qWait(100);
+        QVERIFY(find("This is not a link"));
+        picture("43-playlist-dialog");
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        QTRY_VERIFY(!find("Sync a playlist"));
+        QCOMPARE(playlists.count(), 0);
+
+        // A link that has been copied is there already, and pasting it goes nowhere else.
+        const QString link = "https://www.youtube.com/playlist?list=PLuifollow";
+        QGuiApplication::clipboard()->setText(link + "&si=abc");
+        QVERIFY(click("Add"));
+        QTRY_COMPARE(typed(), link);
+        QTest::keyClick(m_window, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(m_window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(typed(), link + "&si=abc");
+        QCOMPARE(m_services->downloads.count(), 0);
+        QTest::qWait(300);
+        QVERIFY(click("Add"));
+        QCOMPARE(playlists.count(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(m_services->library.findByPath("Na cestu/Added on YouTube [(Somebody)].m4a"), 10000);
+        QTRY_VERIFY(!find("Sync a playlist"));
+        QVERIFY(find("Na cestu"));
+        QVERIFY(playlists.add("https://www.youtube.com/playlist?list=PLuigone", "Klid", false).isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(!playlists.isChecking(), 10000);
+        QVERIFY(!m_services->settings.syncAtStart());
+        QVERIFY(toggle("Download new songs at every start"));
+        QVERIFY(m_services->settings.syncAtStart());
+        QTest::qWait(200);
+        // All of it is to be seen, also after the card has grown.
+        QQuickItem *list = scrolled(find("Na cestu"));
+        QVERIFY(list);
+        QCOMPARE(list->property("contentY").toDouble(), list->property("originY").toDouble() - list->property("topMargin").toDouble());
+        picture("44-playlists");
+        const QSize before = m_window->size();
+        m_window->resize(420, 740);
+        QTest::qWait(500);
+        picture("45-playlists-narrow");
+        m_window->resize(before);
+        QTest::qWait(300);
+
+        QVERIFY(click("Folder for new songs"));
+        QTest::qWait(300);
+        picture("46-playlist-folder");
+        QVERIFY(click("Main folder"));
+        QTRY_COMPARE(playlists.data(playlists.index(1), Playlists::FolderRole).toString(), QString());
+        QVERIFY(click("Stop syncing"));
+        QTRY_COMPARE(playlists.count(), 1);
+        playlists.remove(0);
+        m_services->settings.setSyncAtStart(false);
+        m_services->downloads.clearFinished();
+        QCOMPARE(m_services->downloads.count(), 0);
+        QVERIFY(QDir(m_services->library.root() + "/Na cestu").removeRecursively());
+        QTRY_VERIFY_WITH_TIMEOUT(!m_services->library.findByYoutubeId(id), 10000);
+        QTRY_VERIFY(!m_services->library.isScanning());
+        QVERIFY(click("Songs"));
+    }
+
     void phone()
     {
         QTemporaryDir phone;
