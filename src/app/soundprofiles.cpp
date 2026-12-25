@@ -28,7 +28,7 @@ Bands octaves(const Gains &gains)
 }
 
 // The sliders of the user's profiles in Peace. What stood there outside of 21 Hz to 16 kHz was zero
-// and nobody would hear it. PreAmp is left out: the loudness is looked after by Effects.
+// and nobody would hear it. PreAmp is left out: it follows from the sliders, see preampFor.
 Bands peace(const std::array<double, 11> &gains)
 {
     constexpr std::array kFrequencies{21.0, 42.0, 83.0, 166.0, 333.0, 577.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0};

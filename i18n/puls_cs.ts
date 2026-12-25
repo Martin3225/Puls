@@ -1761,12 +1761,12 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Ekvalizér</translation>
     </message>
     <message>
-        <source>Profile %1, the music is as loud as without it</source>
-        <translation>Profil %1, hudba hraje stejně nahlas jako bez něj</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Vypnutý</translation>
+    </message>
+    <message>
+        <source>Profile %1</source>
+        <translation>Profil %1</translation>
     </message>
     <message>
         <source>Adjust the sound</source>
@@ -2100,12 +2100,8 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Zavřít ekvalizér</translation>
     </message>
     <message>
-        <source>Loudness evened out by %1 dB</source>
-        <translation>Hlasitost dorovnána o %1 dB</translation>
-    </message>
-    <message>
-        <source>Loudness unchanged</source>
-        <translation>Hlasitost beze změny</translation>
+        <source>Preamp %1 dB</source>
+        <translation>Předzesílení %1 dB</translation>
     </message>
     <message>
         <source>Own profile</source>

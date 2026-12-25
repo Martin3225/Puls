@@ -187,53 +187,75 @@ private slots:
         QCOMPARE(profile("peace-bass").bands[0], (Band{60, 8.96, 0.51}));
     }
 
-    void loudnessStaysTheSame_data()
+    void preampIsTheTopOfTheCurve()
+    {
+        for (const SoundProfile &one : builtInProfiles()) {
+            double top = 0.0;
+            for (double frequency = 20.0; frequency < 20000.0; frequency *= 1.003) {
+                top = std::max(top, gainAt(one.bands, frequency));
+            }
+            QVERIFY2(std::abs(top + preampFor(one.bands)) < 0.05, qPrintable(one.id));
+        }
+        QCOMPARE(preampFor({}), 0.0);
+        QCOMPARE(preampFor({{1000, -6, 1.41}}), 0.0); // nothing is raised
+        QVERIFY(preampFor({{1000, 6, 1.41}, {1400, 6, 1.41}}) < -7.0); // together they are more than each of them
+    }
+
+    // Loud and quiet passages alike: the equalizer and one number, which never moves while it plays.
+    void nothingMovesWhileItPlays()
+    {
+        Stereo music = noise(120, false, 0.12, 12 * kSampleRate);
+        for (std::size_t i = music.size() / 3; i < 2 * music.size() / 3; ++i) {
+            music[i] *= 0.05F;
+        }
+        const Bands bands = profile("peace-bass").bands;
+        Effects effects;
+        effects.set(Sound{bands});
+        const Stereo changed = through(effects, music);
+        Equalizer equalizer(bands);
+        equalizer.process(music.data(), static_cast<int>(music.size() / 2));
+        const double preamp = std::pow(10.0, preampFor(bands) / 20.0);
+        double furthest = 0.0;
+        for (std::size_t i = kSampleRate; i < music.size(); ++i) { // half a second for the change
+            furthest = std::max(furthest, std::abs(changed[i] - music[i] * preamp));
+        }
+        QVERIFY2(furthest < 1.0e-4, qPrintable(QString::number(furthest)));
+    }
+
+    void effectsKeepTheLoudness_data()
     {
         QTest::addColumn<Sound>("sound");
-        for (const SoundProfile &one : builtInProfiles()) {
-            QTest::addRow("%s", qPrintable(one.id)) << Sound{one.bands};
-        }
-        QTest::newRow("everything up") << Sound{{{100, 12, 0.5}, {1000, 12, 0.5}, {8000, 12, 0.5}}};
         QTest::newRow("wide") << Sound{{}, 2.0};
         QTest::newRow("mono") << Sound{{}, 0.0};
         QTest::newRow("room") << Sound{{}, 1.0, 1.0};
         QTest::newRow("headphones") << Sound{{}, 1.0, 0.0, true};
-        QTest::newRow("all together") << Sound{profile("peace-bass").bands, 1.5, 0.5, true};
+        QTest::newRow("all together") << Sound{{}, 1.5, 0.5, true};
     }
-    void loudnessStaysTheSame()
+    void effectsKeepTheLoudness()
     {
         QFETCH(Sound, sound);
         for (const auto &[frequency, above] : {std::pair(120.0, false), std::pair(700.0, false), std::pair(3000.0, true)}) {
-            const Stereo music = noise(frequency, above, 0.12, 24 * kSampleRate);
+            const Stereo music = noise(frequency, above, 0.12, 8 * kSampleRate);
             Effects effects;
             effects.set(sound);
-            const Stereo changed = through(effects, music);
-            const QByteArray where = QByteArray::number(frequency) + (above ? " up" : " down");
-            const double soon = loudness(changed, 0.2, 2.0) - loudness(music, 0.2, 2.0);
-            QVERIFY2(std::abs(soon) < 5.0, where + ": " + QByteArray::number(soon)); // music is not that lopsided
-            const double later = loudness(changed, 18, 24) - loudness(music, 18, 24);
-            QVERIFY2(std::abs(later) < 1.0, where + ": " + QByteArray::number(later));
+            const double difference = loudness(through(effects, music), 2, 8) - loudness(music, 2, 8);
+            QVERIFY2(std::abs(difference) < 2.0, QByteArray::number(frequency) + ": " + QByteArray::number(difference));
         }
     }
 
-    // Off and on again: at once as loud as before, and off means not a bit is different.
-    void comparingOnAndOff()
+    // Off means that not a bit is different.
+    void offIsOff()
     {
-        const Stereo music = noise(120, false, 0.12, 20 * kSampleRate);
+        const Stereo music = noise(120, false, 0.12, 2 * kSampleRate);
         Effects effects;
-        const Sound bass{profile("peace-bass").bands};
         QCOMPARE(through(effects, music), music);
         QVERIFY(!effects.isActive());
-        effects.set(bass);
-        through(effects, music);
+        effects.set(Sound{profile("peace-bass").bands});
+        QVERIFY(through(effects, music) != music);
         effects.set(Sound{});
         through(effects, Stereo(kSampleRate)); // half a second for the change
         QVERIFY(!effects.isActive());
         QCOMPARE(through(effects, music), music);
-        effects.set(bass);
-        const Stereo again = through(effects, music);
-        const double difference = loudness(again, 0.1, 1.0) - loudness(music, 0.1, 1.0);
-        QVERIFY2(std::abs(difference) < 0.5, qPrintable(QString::number(difference)));
         // A flat equalizer is no work either.
         Effects flat;
         flat.set(Sound{profile("flat").bands});
@@ -295,7 +317,7 @@ private slots:
     void neverAboveFullScale()
     {
         Rig rig(noise(120, false, 0.4, 8 * kSampleRate));
-        rig.engine.setSound(Sound{profile("peace-bass").bands});
+        rig.engine.setSound(Sound{{}, 1.5});
         rig.engine.play({1, "x", 0.0, 1.0F});
         const auto highest = [](const Stereo &sound) {
             return std::abs(*std::max_element(sound.begin(), sound.end(), [](float a, float b) { return std::abs(a) < std::abs(b); }));
@@ -336,12 +358,65 @@ private slots:
         QVERIFY(!program.sound.isActive());
         program.settings.setEqualizer(true);
         QVERIFY(program.sound.isActive());
-        QVERIFY(program.sound.correction() < -2.0);
         program.settings.setEqualizer(false);
         QVERIFY(!program.sound.isActive());
-        QCOMPARE(program.sound.correction(), 0.0);
         program.settings.setHeadphones(true);
         QVERIFY(program.sound.isActive());
+    }
+
+    // Without its preamp the music would suddenly be loud, so the volume makes up for it.
+    void switchingKeepsTheLoudness()
+    {
+        // As much in every octave, about like music.
+        Stereo music = noise(60, false, 0.05, 6 * kSampleRate);
+        for (const double frequency : {300.0, 1500.0}) {
+            const Stereo more = noise(frequency, false, 0.05, 6 * kSampleRate);
+            std::transform(music.begin(), music.end(), more.begin(), music.begin(), std::plus());
+        }
+        Program program;
+        Settings &settings = program.settings;
+        for (const SoundProfile &one : builtInProfiles()) {
+            program.sound.choose(one.id);
+            settings.setVolume(0.5);
+            settings.setEqualizer(true);
+            const double with = settings.volume();
+            QVERIFY(with >= 0.5 - 1e-9);
+            Effects effects;
+            effects.set(Sound{one.bands});
+            const double equalized = loudness(through(effects, music), 1, 6) + 20.0 * std::log10(Player::factorOf(with));
+            settings.setEqualizer(false);
+            QCOMPARE(settings.volume(), 0.5); // there and back
+            const double plain = loudness(music, 1, 6) + 20.0 * std::log10(Player::factorOf(0.5));
+            QVERIFY2(std::abs(equalized - plain) < 1.5, qPrintable(QString("%1: %2").arg(one.id).arg(equalized - plain)));
+        }
+        // There is nothing above the full volume, and silence stays silence.
+        program.sound.choose("peace-bass");
+        settings.setVolume(1.0);
+        settings.setEqualizer(true);
+        QCOMPARE(settings.volume(), 1.0);
+        settings.setEqualizer(false);
+        const double lower = settings.volume();
+        QVERIFY(lower < 0.95 && lower > 0.5);
+        settings.setEqualizer(true);
+        settings.setEqualizer(false);
+        QCOMPARE(settings.volume(), lower);
+        settings.setVolume(0.0);
+        settings.setEqualizer(true);
+        QCOMPARE(settings.volume(), 0.0);
+    }
+
+    // The volume moves only when somebody switches, not when the program starts.
+    void startLeavesTheVolume()
+    {
+        {
+            Program program;
+            program.sound.choose("peace-bass");
+            program.settings.setEqualizer(true);
+            program.settings.setVolume(0.7);
+        }
+        Program program;
+        QVERIFY(program.sound.isActive());
+        QCOMPARE(program.settings.volume(), 0.7);
     }
 
     void ownProfiles()

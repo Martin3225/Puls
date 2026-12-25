@@ -289,7 +289,7 @@ void Player::finish()
 void Player::setVolume(double volume)
 {
     volume = std::clamp(volume, 0.0, 1.0);
-    m_engine->setVolume(static_cast<float>(volume * volume * volume)); // the scale the ear expects
+    m_engine->setVolume(static_cast<float>(factorOf(volume)));
     if (m_volume != volume) {
         m_volume = volume;
         emit volumeChanged();

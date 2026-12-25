@@ -48,6 +48,20 @@ double gainAt(const Bands &bands, double frequency)
     return 10.0 * std::log10(power);
 }
 
+double preampFor(const Bands &bands)
+{
+    double top = 0.0;
+    for (const Band &band : bands) {
+        top = std::max(top, gainAt(bands, band.frequency));
+    }
+    // Neighbours add up, so the top may well be between two sliders.
+    constexpr int kSteps = 12; // in an octave
+    for (int i = 0; i <= 10 * kSteps; ++i) {
+        top = std::max(top, gainAt(bands, 20.0 * std::exp2(static_cast<double>(i) / kSteps)));
+    }
+    return -top;
+}
+
 double loudnessChange(const Bands &bands)
 {
     double before = 0.0;

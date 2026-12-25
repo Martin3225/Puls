@@ -416,10 +416,10 @@ void Mixer::applyMaster(float *out, int frames)
         }
     }
 
-    // Two loud songs or a raised bass can add up above full scale; this keeps the sum from clipping.
-    // It comes last, so whoever does not listen at full volume has room to spare. With the equalizer
-    // it could have work at every beat, and then it has to be slow, or the music would pump.
-    const float release = m_effects.isActive() ? kSlowRelease : kLimiterRelease;
+    // Two loud songs or an effect can add up above full scale; this keeps the sum from clipping. It
+    // comes last, so whoever does not listen at full volume has room to spare. With some effects it
+    // could have work at every beat, and then it has to be slow, or the music would pump.
+    const float release = m_effects.isRaisingPeaks() ? kSlowRelease : kLimiterRelease;
     for (int i = 0; i < frames; ++i) {
         float &left = out[2 * i];
         float &right = out[2 * i + 1];

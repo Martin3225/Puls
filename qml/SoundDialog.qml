@@ -7,11 +7,9 @@ import Puls
 Popup {
     id: root
 
-    property real correction: 0 // of the loudness, in decibels
-
     function decibels(value: real): string {
         const rounded = Math.round(value * 10) / 10;
-        return (rounded < 0 ? "−" : "+") + Math.abs(rounded).toLocaleString(Qt.locale(), "f", 1);
+        return (rounded < 0 ? "−" : "") + Math.abs(rounded).toLocaleString(Qt.locale(), "f", 1);
     }
 
     parent: Overlay.overlay
@@ -44,14 +42,6 @@ Popup {
             to: 0
             duration: 110
         }
-    }
-
-    Timer {
-        interval: 500
-        repeat: true
-        running: root.opened && App.visible
-        triggeredOnStart: true
-        onTriggered: root.correction = SoundSettings.correction()
     }
 
     contentItem: Flickable {
@@ -113,7 +103,7 @@ Popup {
                     Label {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignRight
-                        text: SoundSettings.active && Math.abs(root.correction) >= 0.05 ? qsTr("Loudness evened out by %1 dB").arg(root.decibels(root.correction)) : qsTr("Loudness unchanged")
+                        text: qsTr("Preamp %1 dB").arg(root.decibels(SoundSettings.preamp))
                         color: Theme.dim
                         font.pixelSize: 13
                     }

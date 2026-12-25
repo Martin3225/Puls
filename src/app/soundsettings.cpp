@@ -42,7 +42,7 @@ SoundSettings::SoundSettings(Settings &settings, Player &player, QObject *parent
             m_bands[i].gain = std::clamp(gains[static_cast<qsizetype>(i)].toDouble(), -kMaxBandGain, kMaxBandGain);
         }
     }
-    connect(&settings, &Settings::equalizerChanged, this, &SoundSettings::apply);
+    connect(&settings, &Settings::equalizerChanged, this, &SoundSettings::switchOver);
     connect(&settings, &Settings::stereoWidthChanged, this, &SoundSettings::apply);
     connect(&settings, &Settings::roomChanged, this, &SoundSettings::apply);
     connect(&settings, &Settings::headphonesChanged, this, &SoundSettings::apply);
@@ -214,6 +214,23 @@ void SoundSettings::setBands(const Bands &bands)
 
 // --- sound ----------------------------------------------------------------------------------
 
+// With its preamp the equalizer mostly plays quieter than the music is. Without it the music would
+// suddenly be loud, so the volume goes down to where it sounds about the same, and up again when the
+// equalizer comes back.
+void SoundSettings::switchOver()
+{
+    const double quieter = std::pow(10.0, preamp() / 20.0) * std::sqrt(loudnessChange(m_bands));
+    const double step = Player::volumeFor(quieter);
+    // What turns the music down always comes first, so that nothing bursts out in between.
+    if (m_settings.equalizer()) {
+        apply();
+        m_settings.setVolume(std::min(1.0, m_settings.volume() / step));
+    } else {
+        m_settings.setVolume(m_settings.volume() * step);
+        apply();
+    }
+}
+
 void SoundSettings::apply()
 {
     Sound sound;
@@ -229,11 +246,6 @@ void SoundSettings::apply()
         m_player.engine().setSound(sound);
         emit soundChanged();
     }
-}
-
-double SoundSettings::correction() const
-{
-    return 20.0 * std::log10(m_player.engine().loudnessCorrection());
 }
 
 } // namespace Puls

@@ -37,8 +37,12 @@ struct Bell
 // How many decibels the bands together add at a frequency.
 double gainAt(const Bands &bands, double frequency);
 
+// By how many decibels the music has to be turned down so that the bands raise nothing above what it
+// was: the highest point of their curve, but with a minus. Never more than zero.
+double preampFor(const Bands &bands);
+
 // How many times the bands change the loudness (as K-weighted power) of ordinary music. Only a
-// first guess: every song is different and what it really does gets measured while it plays.
+// guess: every song is different.
 double loudnessChange(const Bands &bands);
 
 // The bands at work on stereo sound.

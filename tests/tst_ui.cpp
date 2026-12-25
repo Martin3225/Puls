@@ -791,6 +791,8 @@ private slots:
         QCOMPARE(sound.profile(), QString("peace-150-vocals"));
         QVERIFY(clickReally(equalizer, "middle"));
         QTRY_VERIFY(!m_services->settings.equalizer());
+        QVERIFY(m_services->settings.volume() < 1.0); // makes up for the preamp
+        m_services->settings.setVolume(1.0);
         sound.choose("flat");
         QVERIFY(clickReally(centre(cover()), "right"));
         QTRY_VERIFY(find("Show the file in its folder"));

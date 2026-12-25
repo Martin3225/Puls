@@ -9,6 +9,7 @@
 #include <QSocketNotifier>
 #include <QTimer>
 
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -61,6 +62,9 @@ public:
 
     double volume() const { return m_volume; }
     void setVolume(double volume);
+    // The scale the ear expects: what a volume does to the samples, as a factor, and the way back.
+    static double factorOf(double volume) { return volume * volume * volume; }
+    static double volumeFor(double factor) { return std::cbrt(factor); }
     double crossfade() const { return m_crossfade; }
     void setCrossfade(double seconds);
     bool levelling() const { return m_levelling; }

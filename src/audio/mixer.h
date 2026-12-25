@@ -79,7 +79,6 @@ public:
     void setVolume(float linear) { m_volumeTarget.store(linear, std::memory_order_relaxed); }
     void setCrossfade(int frames) { m_crossfade.store(frames, std::memory_order_relaxed); }
     void setSound(const Sound &sound) { m_effects.set(sound); }
-    const Effects &effects() const { return m_effects; }
     std::uint64_t underruns() const { return m_underruns.load(std::memory_order_relaxed); }
     AudioTap &tap() { return m_tap; }
     const AudioTap &tap() const { return m_tap; }

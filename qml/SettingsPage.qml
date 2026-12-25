@@ -54,7 +54,7 @@ ScrollPage {
         }
         SettingRow {
             title: qsTr("Equalizer")
-            note: Settings.equalizer ? qsTr("Profile %1, the music is as loud as without it").arg(SoundSettings.profileName) : qsTr("Off")
+            note: Settings.equalizer ? qsTr("Profile %1").arg(SoundSettings.profileName) : qsTr("Off")
 
             PillButton {
                 text: qsTr("Adjust the sound")

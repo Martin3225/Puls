@@ -42,7 +42,7 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 </tr>
 <tr>
 <td><b>Mixes.</b> By mood, by habit, by your own rules or by pure chance.</td>
-<td><b>Equalizer and effects.</b> The loudness stays the same, so you hear the difference and not the volume.</td>
+<td><b>Equalizer and effects.</b> Turning it on and off keeps about the same loudness, so you hear the difference and not the volume.</td>
 </tr>
 </table>
 

@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -87,22 +86,23 @@ private:
     std::array<Channel, 2> m_channels{};
 };
 
-// Equalizer and effects, all in one place because they share one duty: the music stays as loud as
-// it was. The loudness is measured the way the ear hears it (BS.1770), before the changes and after
-// them, and the difference is taken back. Nothing is done at all, not even a copy, unless wanted.
+// Equalizer and effects, all in one place because they share one duty: what they add is taken back.
+// By how much follows from the settings alone, so the volume never moves while the music plays; only
+// the night does that, on purpose. Nothing is done at all, not even a copy, unless wanted.
 class Effects
 {
 public:
     // --- control thread ---
     void set(const Sound &sound);
-    // The correction of the loudness, as a factor of the samples.
-    float correction() const { return m_shown.load(std::memory_order_relaxed); }
 
     // --- audio thread ---
     void process(float *stereo, int frames);
     // Forgets what has sounded so far.
     void reset();
     bool isActive() const { return m_active; }
+    // Whether the peaks may be higher than in the music again and again. The equalizer alone has its
+    // preamp against that.
+    bool isRaisingPeaks() const { return !m_width.rests(1.0F) || !m_room.rests(0.0F) || !m_night.rests(1.0F); }
     // Whether there still is an echo although the music is over.
     bool isRinging() const { return m_active && m_room.now > 0.0F && m_peak > 1.0e-4F; }
 
@@ -115,32 +115,24 @@ private:
         float headphones = 0.0F;
         bool night = false;
         bool neutral = true;
-        unsigned kind = 0; // orders of the same kind change the loudness alike, 0 not at all
-        double expected = 1.0; // by how much, as a guess
+        float correction = 1.0F; // takes back what all of this adds
     };
-    using Meter = std::array<KWeighting, kChannels>;
 
     static constexpr int kChunk = 256;
 
     void apply(const Order &order);
     void processChunk(float *stereo, int frames);
     void equalize(float *stereo, int frames);
-    void level(float *stereo, int frames, double power);
-    static double measure(Meter &meter, const float *stereo, int frames);
+    void followPassage(const float *stereo, int frames);
+    void level(float *stereo, int frames);
 
     Mailbox<Order> m_orders;
-    std::atomic<float> m_shown{1.0F};
-    // Control thread.
-    Sound m_sound;
-    Sound m_measured; // the last one whose loudness had to be measured
-    unsigned m_kind = 0;
+    Sound m_sound; // control thread
 
     // Audio thread.
     bool m_active = false;
     bool m_neutral = true;
     bool m_nightly = false;
-    unsigned m_kindNow = 0;
-    double m_expected = 1.0;
     Equalizer m_equalizer;
     Equalizer m_former; // the one that fades away
     Glide m_blend{1.0F}; // from the former equalizer to the new one
@@ -151,13 +143,9 @@ private:
     Glide m_night{1.0F};
     Crossfeed m_crossfeed;
     Reverb m_reverb;
-    Meter m_meterBefore;
-    Meter m_meterAfter;
-    // Energy of the last seconds. It begins as if two seconds of music had already played at the
-    // usual level, so that the guess counts and not the first few notes.
-    double m_before = 2.0 * 0.047 * kSampleRate;
-    double m_after = m_before;
-    double m_momentary = 0.0; // power right now, for the night
+    // How loud the music is right now, for the night.
+    std::array<KWeighting, kChannels> m_meter;
+    double m_momentary = 0.0;
     float m_peak = 0.0F;
 };
 

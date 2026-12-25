@@ -7,11 +7,6 @@ namespace Puls
 namespace
 {
 
-// The loudness is compared over this many seconds: long enough not to follow single beats.
-constexpr double kMemory = 12.0;
-constexpr double kSilence = 1.0e-7; // power that says nothing about the music
-constexpr double kMostOff = 4.0; // how far from the guess a song may be, as a factor of the power
-
 constexpr double kNightLevel = -14.0; // LUFS; what is louder gets quieter and the other way round
 constexpr double kNightStrength = 0.5;
 constexpr double kNightSilence = -50.0; // noise is not worth being raised
@@ -156,22 +151,11 @@ void Effects::set(const Sound &sound)
     order.room = static_cast<float>(std::clamp(sound.room, 0.0, 1.0));
     order.headphones = sound.headphones ? 1.0F : 0.0F;
     order.night = sound.night;
-    const bool plain = order.equalizer.isFlat() && order.width == 1.0F && order.room == 0.0F && !sound.headphones;
-    order.neutral = plain && !sound.night;
-    if (!plain) {
-        // Whoever only switches everything off and on again gets the loudness that has been measured.
-        Sound measured = sound;
-        measured.night = false;
-        if (measured != m_measured) {
-            m_measured = measured;
-            ++m_kind;
-        }
-        order.kind = m_kind;
-        // Mostly there is ten times as much in the middle as at the sides.
-        const double sides = (1.0 + 0.1 * order.width * order.width) / 1.1;
-        order.expected = loudnessChange(sound.bands) * sides * (1.0 + kRoomPower * order.room * order.room);
-    }
-    m_shown.store(static_cast<float>(1.0 / std::sqrt(order.expected)), std::memory_order_relaxed);
+    order.neutral = order.equalizer.isFlat() && order.width == 1.0F && order.room == 0.0F && !sound.headphones && !sound.night;
+    // Mostly there is ten times as much in the middle as at the sides.
+    const double sides = (1.0 + 0.1 * order.width * order.width) / 1.1;
+    const double added = sides * (1.0 + kRoomPower * order.room * order.room);
+    order.correction = static_cast<float>(std::pow(10.0, preampFor(sound.bands) / 20.0) / std::sqrt(added));
     m_orders.put(order);
 }
 
@@ -184,11 +168,7 @@ void Effects::apply(const Order &order)
         reset();
     }
     m_neutral = order.neutral;
-    if (order.kind != m_kindNow && !order.neutral) {
-        m_kindNow = order.kind;
-        m_after = m_before * order.expected;
-    }
-    m_expected = order.expected;
+    m_correction.target = order.correction;
     m_former = m_equalizer;
     m_equalizer = order.equalizer;
     m_equalizer.continueFrom(m_former);
@@ -196,7 +176,10 @@ void Effects::apply(const Order &order)
     m_width.target = order.width;
     m_headphones.target = order.headphones;
     m_room.target = order.room;
-    if (order.night && !m_nightly) {
+    if (!order.night) {
+        m_night.target = 1.0F;
+    } else if (!m_nightly) {
+        m_meter = {};
         m_momentary = std::pow(10.0, (kNightLevel + 0.691) / 10.0);
     }
     m_nightly = order.night;
@@ -208,8 +191,7 @@ void Effects::reset()
     m_former.reset();
     m_crossfeed.clear();
     m_reverb.clear();
-    m_meterBefore = {};
-    m_meterAfter = {};
+    m_meter = {};
     m_peak = 0.0F;
 }
 
@@ -229,20 +211,6 @@ void Effects::process(float *stereo, int frames)
         stereo += count * kChannels;
         frames -= count;
     }
-}
-
-double Effects::measure(Meter &meter, const float *stereo, int frames)
-{
-    double energy = 0.0;
-    for (int channel = 0; channel < kChannels; ++channel) {
-        KWeighting filter = meter[channel];
-        for (int i = 0; i < frames; ++i) {
-            const double weighted = filter.process(stereo[kChannels * i + channel]);
-            energy += weighted * weighted;
-        }
-        meter[channel] = filter;
-    }
-    return energy;
 }
 
 void Effects::equalize(float *stereo, int frames)
@@ -265,7 +233,9 @@ void Effects::equalize(float *stereo, int frames)
 
 void Effects::processChunk(float *stereo, int frames)
 {
-    const double before = measure(m_meterBefore, stereo, frames);
+    if (m_nightly) {
+        followPassage(stereo, frames);
+    }
     equalize(stereo, frames);
     if (!m_width.rests(1.0F)) {
         for (int i = 0; i < frames; ++i) {
@@ -285,36 +255,34 @@ void Effects::processChunk(float *stereo, int frames)
             m_reverb.clear();
         }
     }
-    const double after = measure(m_meterAfter, stereo, frames);
-    if (!m_neutral && before > kSilence * frames) {
-        const double kept = decay(kMemory, frames);
-        m_before = m_before * kept + before;
-        m_after = m_after * kept + after;
-    }
-    level(stereo, frames, after / frames);
+    level(stereo, frames);
 
     m_active = !(m_neutral && m_blend.rests(1.0F) && m_width.rests(1.0F) && m_headphones.rests(0.0F) && m_room.rests(0.0F)
                  && m_correction.rests(1.0F) && m_night.rests(1.0F));
 }
 
-// Takes back what has been added to the loudness.
-void Effects::level(float *stereo, int frames, double power)
+// Looks how loud the music is before anything is done to it, the way the ear hears it (BS.1770).
+void Effects::followPassage(const float *stereo, int frames)
 {
-    const double change = m_neutral ? 1.0 : std::clamp(m_after / m_before, m_expected / kMostOff, m_expected * kMostOff);
-    m_correction.target = static_cast<float>(1.0 / std::sqrt(change));
-    m_shown.store(m_correction.target, std::memory_order_relaxed);
-
-    if (m_nightly) {
-        power /= change;
-        m_momentary = power + (m_momentary - power) * decay(power > m_momentary ? 0.03 : 0.8, frames);
-        if (const double loudness = toLufs(m_momentary); loudness > kNightSilence) {
-            const double gain = std::clamp(kNightStrength * (kNightLevel - loudness), -10.0, 10.0);
-            m_night.target = static_cast<float>(std::pow(10.0, gain / 20.0));
+    double power = 0.0;
+    for (int channel = 0; channel < kChannels; ++channel) {
+        KWeighting filter = m_meter[channel];
+        for (int i = 0; i < frames; ++i) {
+            const double weighted = filter.process(stereo[kChannels * i + channel]);
+            power += weighted * weighted;
         }
-    } else {
-        m_night.target = 1.0F;
+        m_meter[channel] = filter;
     }
+    power /= frames;
+    m_momentary = power + (m_momentary - power) * decay(power > m_momentary ? 0.03 : 0.8, frames);
+    if (const double loudness = toLufs(m_momentary); loudness > kNightSilence) {
+        const double gain = std::clamp(kNightStrength * (kNightLevel - loudness), -10.0, 10.0);
+        m_night.target = static_cast<float>(std::pow(10.0, gain / 20.0));
+    }
+}
 
+void Effects::level(float *stereo, int frames)
+{
     m_peak = 0.0F;
     for (int i = 0; i < frames; ++i) {
         const float gain = m_correction.next() * m_night.next();
