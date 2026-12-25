@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import Puls
 
-// The right side of the window: cover, title, progress and controls.
+// The right side of the window: cover, title, progress and controls. Whatever else can be done with the
+// song is in the menu under the right button on the cover.
 Item {
     id: root
 
@@ -18,9 +19,7 @@ Item {
 
     signal foldRequested
     signal queueRequested
-    signal editRequested(double track)
     signal stageRequested(bool video)
-    signal videoToggled
     signal soundRequested
 
     function refresh() {
@@ -181,57 +180,11 @@ Item {
             font.pixelSize: 15
         }
 
-        Row {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 12
-            spacing: 4
-            enabled: !root.empty
-
-            IconButton {
-                icon: root.song.favorite ? "heart-filled" : "heart"
-                color: root.song.favorite ? Theme.accent : Theme.text
-                tip: root.song.favorite ? qsTr("Remove from favourites") : qsTr("Favourite")
-                visible: !root.song.guest
-                onClicked: Library.setFavorite(Player.trackId, !root.song.favorite)
-            }
-            IconButton {
-                icon: "video"
-                enabled: root.video || !!root.song.youtubeId
-                checked: root.video
-                color: root.video ? Theme.accent : Theme.text
-                tip: root.video ? qsTr("Turn off the video (V)") : qsTr("Play the video (V)")
-                onClicked: root.videoToggled()
-            }
-            IconButton {
-                icon: "wave"
-                tip: qsTr("Visualisation (F)")
-                onClicked: root.stageRequested(false)
-            }
-            IconButton {
-                icon: "link"
-                enabled: !!root.song.link
-                tip: qsTr("Copy the link (Ctrl+Shift+C)")
-                onClicked: App.copyLink(Player.trackId)
-            }
-            IconButton {
-                icon: "edit"
-                tip: qsTr("Edit metadata (Ctrl+E)")
-                onClicked: root.editRequested(Player.trackId)
-            }
-            IconButton {
-                id: more
-
-                icon: "more"
-                tip: qsTr("More options")
-                onClicked: root.menu.openFor(Player.trackId, more)
-            }
-        }
-
         SeekBar {
             id: seek
 
             Layout.fillWidth: true
-            Layout.topMargin: 14
+            Layout.topMargin: 26
             enabled: !root.empty
             subject: Player.trackId
             value: root.position

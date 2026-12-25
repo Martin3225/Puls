@@ -599,38 +599,6 @@
         <translation>Neznámý interpret</translation>
     </message>
     <message>
-        <source>Remove from favourites</source>
-        <translation>Odebrat z oblíbených</translation>
-    </message>
-    <message>
-        <source>Favourite</source>
-        <translation>Oblíbená</translation>
-    </message>
-    <message>
-        <source>Turn off the video (V)</source>
-        <translation>Vypnout video (V)</translation>
-    </message>
-    <message>
-        <source>Play the video (V)</source>
-        <translation>Přehrát video (V)</translation>
-    </message>
-    <message>
-        <source>Visualisation (F)</source>
-        <translation>Vizualizace (F)</translation>
-    </message>
-    <message>
-        <source>Copy the link (Ctrl+Shift+C)</source>
-        <translation>Zkopírovat odkaz (Ctrl+Shift+C)</translation>
-    </message>
-    <message>
-        <source>Edit metadata (Ctrl+E)</source>
-        <translation>Upravit metadata (Ctrl+E)</translation>
-    </message>
-    <message>
-        <source>More options</source>
-        <translation>Další možnosti</translation>
-    </message>
-    <message>
         <source>Turn off shuffle</source>
         <translation>Vypnout náhodné pořadí</translation>
     </message>
@@ -1874,6 +1842,10 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
     <message>
         <source>Play the video</source>
         <translation>Přehrát video</translation>
+    </message>
+    <message>
+        <source>Turn off the video</source>
+        <translation>Vypnout video</translation>
     </message>
     <message>
         <source>Copy the link</source>

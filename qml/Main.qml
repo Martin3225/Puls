@@ -161,9 +161,7 @@ Window {
                 window.playerOpen = false;
                 library.show("queue");
             }
-            onEditRequested: track => editor.edit(track)
             onStageRequested: video => stage.show(video)
-            onVideoToggled: window.toggleVideo()
             onSoundRequested: soundDialog.open()
         }
     }
@@ -211,11 +209,16 @@ Window {
     SongMenu {
         id: songMenu
 
+        videoOn: window.video && (!window.folded || window.playerOpen)
         onEditRequested: track => editor.edit(track)
         onSimilarRequested: track => MixList.playSimilar(track)
         onVideoRequested: track => {
-            if (track !== Player.trackId)
+            if (track !== Player.trackId) {
                 Player.playTracks([track], 0);
+            } else if (songMenu.videoOn) {
+                window.video = false;
+                return;
+            }
             window.video = true;
             window.playerOpen = window.folded;
         }
