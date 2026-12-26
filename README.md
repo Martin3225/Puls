@@ -63,23 +63,31 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 ## Install
 
-Packages are in [Releases](https://github.com/Martin3225/Puls/releases), each one tried in a clean system of its kind:
+Download the file for your system from the [latest release](https://github.com/Martin3225/Puls/releases/latest) and run the command in the folder where you saved it:
 
-| System | File | Install it with |
+| System | File | Command |
 | --- | --- | --- |
 | Ubuntu 26.04 | `.deb` | `sudo apt install ./puls_*.deb` |
-| Fedora 45 | `.fc45.x86_64.rpm` | `sudo dnf install ./puls-*.rpm` |
-| openSUSE Tumbleweed | `.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./puls-*.rpm` |
-| Debian 13, Ubuntu 24.04, Linux Mint 22 and others | `.AppImage` | allow it to run and open it |
+| Fedora 45 | `.fc45.x86_64.rpm` | `sudo dnf install ./puls-*.fc45.x86_64.rpm` |
+| openSUSE Tumbleweed | `.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./puls-*.suse.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04, Linux Mint 22 and others | `.AppImage` | `chmod +x Puls-*.AppImage && ./Puls-*.AppImage` |
 
-Puls is developed on Arch Linux with KDE Plasma. From the source it needs Qt 6.10 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
+The AppImage needs no installation. All files are for 64-bit Intel and AMD processors, and each was tried in a clean system of its kind.
+
+Downloads and videos also need `yt-dlp` with `deno` or Node 22, phone sync needs `rsync` and KDE Connect. When `yt-dlp` is missing, the page Downloads shows the command that gets it on your system.
+
+### Arch Linux and building from source
+
+Puls is developed on Arch Linux with KDE Plasma. It needs Qt 6.10 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
 
 ```bash
 sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-tools mpvqt kwindowsystem kdbusaddons kwayland ffmpeg pipewire taglib sqlite
 git clone https://github.com/Martin3225/Puls.git && Puls/scripts/install.sh
 ```
 
-The script installs only for you, into `~/.local`. Downloads and videos also need `yt-dlp` and `deno`, phone sync needs `rsync` and KDE Connect.
+The script installs only for you, into `~/.local`.
+
+### Language and manual
 
 Puls speaks English and Czech, whichever your system does, or as you choose in Settings. The [manual](docs/manual.md) has all the shortcuts and details, [also in Czech](docs/navod.md).
 
