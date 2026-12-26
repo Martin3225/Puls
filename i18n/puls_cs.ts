@@ -3114,8 +3114,8 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
 <context>
     <name>YtDlp</name>
     <message>
-        <source>The program yt-dlp is missing. Install it in a terminal with: sudo pacman -S yt-dlp deno</source>
-        <translation>Chybí program yt-dlp. Nainstaluješ ho v terminálu příkazem: sudo pacman -S yt-dlp deno</translation>
+        <source>The program yt-dlp is missing. The page Downloads shows how to install it.</source>
+        <translation>Chybí program yt-dlp. Jak ho nainstalovat, ukazuje stránka Stahování.</translation>
     </message>
     <message>
         <source>YouTube wants proof that you are not a robot now. Try again in a few minutes.</source>
@@ -3178,12 +3178,12 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Na disku už není místo.</translation>
     </message>
     <message>
-        <source>YouTube refused the download. Updating yt-dlp usually helps: sudo pacman -Syu</source>
-        <translation>YouTube stažení odmítl. Většinou pomůže aktualizovat yt-dlp: sudo pacman -Syu</translation>
+        <source>YouTube refused the download. Updating yt-dlp usually helps.</source>
+        <translation>YouTube stažení odmítl. Většinou pomůže aktualizovat yt-dlp.</translation>
     </message>
     <message>
-        <source>There is no sound here to download. Updating yt-dlp usually helps: sudo pacman -Syu</source>
-        <translation>Není tu zvuk, který by šel stáhnout. Většinou pomůže aktualizovat yt-dlp: sudo pacman -Syu</translation>
+        <source>There is no sound here to download. Updating yt-dlp usually helps.</source>
+        <translation>Není tu zvuk, který by šel stáhnout. Většinou pomůže aktualizovat yt-dlp.</translation>
     </message>
     <message>
         <source>Cannot connect to the internet.</source>
@@ -3194,8 +3194,8 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Server neodpovídá. Zkus to za chvíli znovu.</translation>
     </message>
     <message>
-        <source>The program ffmpeg is missing. Install it with: sudo pacman -S ffmpeg</source>
-        <translation>Chybí program ffmpeg. Nainstaluješ ho příkazem: sudo pacman -S ffmpeg</translation>
+        <source>The program ffmpeg is missing. Install the package ffmpeg and try again.</source>
+        <translation>Chybí program ffmpeg. Nainstaluj balíček ffmpeg a zkus to znovu.</translation>
     </message>
     <message>
         <source>yt-dlp ended with an error and did not say which.</source>

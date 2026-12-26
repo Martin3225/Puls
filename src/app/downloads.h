@@ -28,6 +28,7 @@ class Downloads : public QAbstractListModel
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool available READ isAvailable NOTIFY availableChanged)
+    Q_PROPERTY(QString installCommand READ installCommand CONSTANT)
     Q_PROPERTY(int count READ count NOTIFY countsChanged)
     Q_PROPERTY(int pending READ pending NOTIFY countsChanged)
 
@@ -62,6 +63,7 @@ public:
     static Downloads *create(QQmlEngine *, QJSEngine *);
 
     static bool isAvailable();
+    static QString installCommand();
     int count() const { return static_cast<int>(m_items.size()); }
     int pending() const;
 

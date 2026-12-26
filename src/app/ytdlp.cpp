@@ -51,15 +51,15 @@ constexpr std::array kKnown{
     Known{"is not a valid URL", QT_TRANSLATE_NOOP("YtDlp", "This is not a valid link."), true},
     Known{"HTTP Error 404", QT_TRANSLATE_NOOP("YtDlp", "There is nothing at this address.")},
     Known{"No space left", QT_TRANSLATE_NOOP("YtDlp", "There is no space left on the disk.")},
-    Known{"HTTP Error 403", QT_TRANSLATE_NOOP("YtDlp", "YouTube refused the download. Updating yt-dlp usually helps: sudo pacman -Syu")},
+    Known{"HTTP Error 403", QT_TRANSLATE_NOOP("YtDlp", "YouTube refused the download. Updating yt-dlp usually helps.")},
     Known{"Requested format is not available",
-          QT_TRANSLATE_NOOP("YtDlp", "There is no sound here to download. Updating yt-dlp usually helps: sudo pacman -Syu")},
+          QT_TRANSLATE_NOOP("YtDlp", "There is no sound here to download. Updating yt-dlp usually helps.")},
     Known{"Failed to resolve", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
     Known{"Name or service not known", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
     Known{"name resolution", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
     Known{"Network is unreachable", QT_TRANSLATE_NOOP("YtDlp", "Cannot connect to the internet.")},
     Known{"timed out", QT_TRANSLATE_NOOP("YtDlp", "The server does not respond. Try again in a while.")},
-    Known{"ffmpeg", QT_TRANSLATE_NOOP("YtDlp", "The program ffmpeg is missing. Install it with: sudo pacman -S ffmpeg")},
+    Known{"ffmpeg", QT_TRANSLATE_NOOP("YtDlp", "The program ffmpeg is missing. Install the package ffmpeg and try again.")},
 };
 
 // What yt-dlp has said last, and what is known about it.
@@ -94,7 +94,26 @@ QString program()
 
 QString missing()
 {
-    return Text::tr("The program yt-dlp is missing. Install it in a terminal with: sudo pacman -S yt-dlp deno");
+    return Text::tr("The program yt-dlp is missing. The page Downloads shows how to install it.");
+}
+
+QString installCommand()
+{
+    // YouTube also needs a JavaScript runtime, deno or Node.
+    const auto has = [](const char *manager) { return !QStandardPaths::findExecutable(QLatin1StringView(manager)).isEmpty(); };
+    if (has("pacman")) {
+        return QStringLiteral("sudo pacman -S yt-dlp deno");
+    }
+    if (has("dnf")) {
+        return QStringLiteral("sudo dnf install yt-dlp nodejs");
+    }
+    if (has("zypper")) {
+        return QStringLiteral("sudo zypper install yt-dlp nodejs-default");
+    }
+    // Debian and Ubuntu have a yt-dlp too old for YouTube, so it comes from its authors.
+    const QString download = QStringLiteral("curl -L --create-dirs -o ~/.local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux "
+                                            "&& chmod +x ~/.local/bin/yt-dlp");
+    return has("apt") ? QStringLiteral("sudo apt install curl nodejs && ") + download : download;
 }
 
 void start(QProcess &process, const QStringList &arguments)

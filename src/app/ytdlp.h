@@ -9,6 +9,7 @@ namespace Puls::YtDlp
 
 QString program(); // empty when it is not installed
 QString missing(); // what to tell the user then
+QString installCommand(); // what gets it on this system
 
 void start(QProcess &process, const QStringList &arguments);
 

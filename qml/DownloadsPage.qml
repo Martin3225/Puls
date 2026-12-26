@@ -103,17 +103,22 @@ Item {
                     text: qsTr("Downloading needs the program yt-dlp. Install it in a terminal with this command:")
                 }
                 Row {
+                    width: parent.width
                     spacing: 10
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "sudo pacman -S yt-dlp deno"
+                        width: Math.min(implicitWidth, parent.width - copy.width - parent.spacing)
+                        wrapMode: Text.Wrap
+                        text: Downloads.installCommand
                         font.family: "monospace"
                         font.weight: Font.Medium
                     }
                     PillButton {
+                        id: copy
+
                         text: qsTr("Copy")
-                        onClicked: App.copyText("sudo pacman -S yt-dlp deno")
+                        onClicked: App.copyText(Downloads.installCommand)
                     }
                 }
             }

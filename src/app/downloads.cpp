@@ -168,6 +168,11 @@ bool Downloads::isAvailable()
     return !YtDlp::program().isEmpty();
 }
 
+QString Downloads::installCommand()
+{
+    return YtDlp::installCommand();
+}
+
 int Downloads::pending() const
 {
     return static_cast<int>(std::count_if(m_items.begin(), m_items.end(), [](const Item &item) {

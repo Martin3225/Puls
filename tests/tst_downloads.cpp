@@ -508,6 +508,25 @@ private slots:
         QCOMPARE(files().size(), 1);
     }
 
+    void installCommand()
+    {
+        const QByteArray path = qgetenv("PATH");
+        const auto commandWith = [](const QString &manager) {
+            QTemporaryDir programs;
+            QFile program(programs.filePath(manager));
+            const bool made = program.open(QFile::WriteOnly) && program.setPermissions(QFile::ReadOwner | QFile::ExeOwner);
+            qputenv("PATH", programs.path().toUtf8());
+            return made ? YtDlp::installCommand() : QString();
+        };
+        const QStringList commands{commandWith("pacman"), commandWith("dnf"), commandWith("zypper"), commandWith("apt"), commandWith("something")};
+        qputenv("PATH", path);
+        QVERIFY(commands[0].startsWith("sudo pacman "));
+        QVERIFY(commands[1].startsWith("sudo dnf "));
+        QVERIFY(commands[2].startsWith("sudo zypper "));
+        QVERIFY(commands[3].startsWith("sudo apt "));
+        QVERIFY(commands[4].startsWith("curl "));
+    }
+
     void failures()
     {
         QSignalSpy messages(m_downloads.get(), &Downloads::message);
