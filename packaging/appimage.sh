@@ -10,7 +10,8 @@ sed -i 's|/usr/bin/puls|puls|' "$app/usr/share/applications/puls.desktop" # it i
 # The licenses of all that is built here, and where its source code is. Those of the Ubuntu packages come by themselves.
 licenses=$app/usr/share/licenses
 install -Dm644 -t "$licenses/puls" /src/LICENSE /src/docs/third-party.md /src/packaging/appimage-sources.txt
-install -Dm644 -t "$licenses/qt" /usr/share/common-licenses/LGPL-3 /usr/share/common-licenses/GPL-3
+install -Dm644 -t "$licenses/qt" /usr/share/common-licenses/LGPL-3 /usr/share/common-licenses/GPL-3 "$QT"/sbom/*[0-9].spdx # and all that is in Qt
+install -Dm644 -t "$licenses/icu" /licenses/icu/LICENSE
 for archive in /deps/*; do
     name=${archive#/deps/?-}
     name=${name%%.tar*}

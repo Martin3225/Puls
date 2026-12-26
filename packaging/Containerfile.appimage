@@ -24,3 +24,7 @@ RUN mkdir -p /deps /opt/tools && while read -r file sum url; do \
     done < /appimage-sources.txt && chmod 755 /opt/tools/*
 COPY appimage-deps.sh /
 RUN sh /appimage-deps.sh
+
+# Qt brings ICU 73.2 without its license.
+ADD --chmod=644 --checksum=sha256:f3005e195ff74d8812cc1f182a1c446fab678d70a10e3dada497585befee5416 \
+    https://raw.githubusercontent.com/unicode-org/icu/release-73-2/icu4c/LICENSE /licenses/icu/LICENSE

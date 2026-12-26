@@ -30,4 +30,4 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 The programs and libraries that Puls uses have licenses of their own. FFmpeg and mpv are often built under the GPL, and whoever distributes Puls compiled together with them has to follow it. The source code of Puls itself stays under the [MIT license](../LICENSE).
 
-The AppImage carries its own Qt, FFmpeg, mpv, TagLib and a few smaller libraries. FFmpeg and mpv are built for it without their GPL parts, so they are under the LGPL. All the licenses are inside, in `usr/share/licenses` and `usr/share/doc`, and [the list of sources](../packaging/appimage-sources.txt) says where the code comes from.
+The AppImage carries its own Qt, FFmpeg, mpv, TagLib and a few smaller libraries. FFmpeg and mpv are built for it without their GPL parts, so they are under the LGPL. All the licenses are inside, in `usr/share/licenses` and `usr/share/doc`, and [the list of sources](../packaging/appimage-sources.txt) says where the code comes from. Qt 6.12.1 with ICU 73.2 is the build of the Qt Project, its source code is on [download.qt.io](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/).
