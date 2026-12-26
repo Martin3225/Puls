@@ -8,7 +8,7 @@
 
 C++20 · Qt 6 / QML · PipeWire · FFmpeg · GLSL
 
-<img src="docs/images/main.webp" width="860" alt="The library as a grid of covers with the playing song next to it">
+<img src="docs/images/main.webp" width="860" alt="The library as a list of songs with the playing song next to it">
 
 </div>
 
