@@ -44,8 +44,10 @@ VideoItem::VideoItem(QQuickItem *parent)
     // the whole window, until its time comes.
     setProperty(QStringLiteral("video-timing-offset"), 0);
     // YouTube slows down everybody who asks for a whole file at once. In pieces, a jump takes
-    // half a second instead of three.
+    // half a second instead of three. The first is for mpv 0.42 and newer, which downloads by itself,
+    // the second for the older ones, which leave it to FFmpeg (8.1 and newer).
     setProperty(QStringLiteral("curl-max-request-size"), QStringLiteral("10MiB"));
+    setProperty(QStringLiteral("stream-lavf-o"), QStringLiteral("request_size=10485760"));
 
     connect(this, &MpvAbstractItem::ready, this, [this] {
         m_initialised = true;
