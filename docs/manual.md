@@ -12,11 +12,15 @@ scripts/install.sh
 
 Builds the player and installs it only for you, into `~/.local`. `scripts/install.sh --remove` takes it away again; statistics and settings stay.
 
-Downloads and videos need `yt-dlp` and `deno`, synchronisation needs `rsync` and KDE Connect:
+Downloads and videos need `yt-dlp` and `deno` or Node 22, synchronisation needs `rsync` and KDE Connect. On Arch Linux:
 
 ```bash
 sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 ```
+
+Elsewhere the page Downloads shows the right command when `yt-dlp` is missing. Debian and Ubuntu have both too old for YouTube, so there they come straight from their authors into `~/.local/bin`, and `yt-dlp -U` and `deno upgrade` update them.
+
+For other distributions there are packages and an AppImage, see the [README](../README.md#install). The AppImage has everything inside except for PipeWire and the graphics drivers. Unlike the packages, it goes on drawing under a window that covers it and decodes videos on the processor.
 
 ## What it does
 
@@ -98,5 +102,14 @@ cmake -B build -G Ninja
 cmake --build build
 ctest --test-dir build
 ```
+
+Packages for other distributions are built, tested and tried in containers, which takes `podman`, and KWin, Spectacle and FFmpeg for the trying:
+
+```bash
+packaging/build.sh ubuntu26.04    # or fedora45, tumbleweed, appimage; the result is in build/packages
+packaging/try.sh build/packages/puls_1.0.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
+```
+
+The second script installs the package into a clean system, starts Puls there on a hidden screen, plays a song of every format and leaves pictures of the window in `build/tries`.
 
 `PULS_HOME=/some/folder` starts the player with a separate profile and `PULS_AUDIO_OUTPUT=null` without sound.

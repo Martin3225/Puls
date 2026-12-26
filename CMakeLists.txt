@@ -8,6 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "" FORCE)
 endif()
 option(PULS_SANITIZE "Sanitizers for the tests: thread or address" "")
+option(PULS_PACKAGE "Prepare a .deb or .rpm, see packaging/build.sh" OFF)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Concurrent DBus Gui LinguistTools Network Qml Quick QuickControls2 ShaderTools Svg Test)
 find_package(KF6DBusAddons REQUIRED)
@@ -129,6 +130,10 @@ install(TARGETS puls)
 configure_file(data/puls.desktop.in puls.desktop @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/puls.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/puls.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+
+if(PULS_PACKAGE)
+    include(packaging/packages.cmake)
+endif()
 
 enable_testing()
 function(puls_test name)

@@ -1,0 +1,26 @@
+# What it takes to build Puls as an AppImage: an old enough system, so that it runs on newer ones,
+# with a new Qt and the few libraries that this system does not have yet.
+ARG BASE
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive APPIMAGE_EXTRACT_AND_RUN=1
+ENV QT=/opt/qt/6.12.1/gcc_64
+ENV PATH=$QT/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin CMAKE_PREFIX_PATH=$QT:/usr/local
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl desktop-file-utils file g++ make meson ninja-build patchelf pkg-config python3-pip xz-utils \
+    libass-dev libdav1d-dev libplacebo-dev libsoxr-dev libssl-dev nasm libpipewire-0.3-dev libsqlite3-dev libutfcpp-dev zlib1g-dev \
+    libwayland-dev libgl-dev libegl-dev libxkbcommon-dev libvulkan-dev libdbus-1-3 libfontconfig1 \
+    libx11-dev libxcb1-dev libxcb-icccm4-dev libxcb-keysyms1-dev libxcb-res0-dev libxcb-xfixes0-dev libxfixes-dev \
+    libxcb-cursor0 libxcb-image0 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 \
+    ffmpeg rsync \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --break-system-packages --no-cache-dir aqtinstall==3.3.0 'cmake<4' \
+    && aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O /opt/qt -m qtshadertools qtimageformats \
+       --archives icu qtbase qtdeclarative qtsvg qttools qttranslations qtwayland
+
+# Each line of the list is a file, its SHA-256 and its address.
+COPY appimage-sources.txt /
+RUN mkdir -p /deps /opt/tools && while read -r file sum url; do \
+        curl -fsSL --retry 3 -o "$file" "$url" && echo "$sum  $file" | sha256sum -c || exit 1; \
+    done < /appimage-sources.txt && chmod 755 /opt/tools/*
+COPY appimage-deps.sh /
+RUN sh /appimage-deps.sh

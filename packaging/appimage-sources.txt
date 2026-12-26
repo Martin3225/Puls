@@ -1,0 +1,13 @@
+/deps/1-wayland-protocols.tar.xz 4460c20cfcf68b994a5ee206ed15fc19ad312f16c96075186e83b0e3f4aa48a5 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.50/downloads/wayland-protocols-1.50.tar.xz
+/deps/2-extra-cmake-modules.tar.xz fac715dbed88a9faa8ca0c43d7c2fc83d748707a5038178c472ed469cef6fd12 https://download.kde.org/stable/frameworks/6.33/extra-cmake-modules-6.33.0.tar.xz
+/deps/3-plasma-wayland-protocols.tar.xz 16c5ad917bde2ed795942dacba76654819ddc6a1566842325ef34e0b553ef138 https://download.kde.org/stable/plasma-wayland-protocols/plasma-wayland-protocols-1.23.0.tar.xz
+/deps/4-kdbusaddons.tar.xz 6676bfec56e74b0136dd13a1c9f2fc14bfdf22292c3cf02ab59678e4e71a1660 https://download.kde.org/stable/frameworks/6.33/kdbusaddons-6.33.0.tar.xz
+/deps/5-kwindowsystem.tar.xz 1ca3494a26ef7dd0a77e71739bd08393b526c750749373ef2bfaaea24e0a4946 https://download.kde.org/stable/frameworks/6.33/kwindowsystem-6.33.0.tar.xz
+/deps/6-taglib.tar.gz 3ca2d8afaa7f1cf7f6ed10e511ebc368bfacd6dcaa3dbfa690b89e502e8963dc https://github.com/taglib/taglib/releases/download/v2.3.2/taglib-2.3.2.tar.gz
+/deps/7-ffmpeg.tar.xz 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+/deps/8-mpv.tar.gz ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209 https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz
+/deps/9-mpvqt.tar.xz 6ff5f56a0edd8248073446e5cc038f47d4b17c46b6af43cf438123d0ac911189 https://download.kde.org/stable/mpvqt/mpvqt-1.2.1.tar.xz
+/opt/tools/appimagetool-x86_64.AppImage ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+/opt/tools/linuxdeploy-plugin-qt-x86_64.AppImage 15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724 https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+/opt/tools/linuxdeploy-x86_64.AppImage c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+/opt/tools/runtime-x86_64 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64

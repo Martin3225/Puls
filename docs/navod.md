@@ -12,11 +12,15 @@ scripts/install.sh
 
 Sestaví přehrávač a nainstaluje ho jen pro tebe do `~/.local`. Odebrat jde příkazem `scripts/install.sh --remove`, statistiky a nastavení přitom zůstanou.
 
-Ke stahování a videu je potřeba `yt-dlp` a `deno`, k synchronizaci `rsync` a KDE Connect:
+Ke stahování a videu je potřeba `yt-dlp` a `deno` nebo Node 22, k synchronizaci `rsync` a KDE Connect. Na Arch Linuxu:
 
 ```bash
 sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 ```
+
+Jinde správný příkaz ukáže stránka Stahování, když `yt-dlp` chybí. Debian a Ubuntu mají obojí na YouTube příliš staré, takže se tam stahuje přímo od autorů do `~/.local/bin`. Aktualizuje se to příkazy `yt-dlp -U` a `deno upgrade`.
+
+Pro ostatní distribuce jsou připravené balíčky a AppImage, viz [README](../README.md#install). AppImage má všechno potřebné v sobě, kromě PipeWire a ovladačů grafiky. Oproti balíčkům kreslí dál, i když ho zakrývá jiné okno, a video dekóduje procesorem.
 
 ## Co umí
 
@@ -98,5 +102,14 @@ cmake -B build -G Ninja
 cmake --build build
 ctest --test-dir build
 ```
+
+Balíčky pro ostatní distribuce se sestavují, testují a zkoušejí v kontejnerech, k čemuž je potřeba `podman`, a ke zkoušce i KWin, Spectacle a FFmpeg:
+
+```bash
+packaging/build.sh ubuntu26.04    # nebo fedora45, tumbleweed, appimage; výsledek je v build/packages
+packaging/try.sh build/packages/puls_1.0.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
+```
+
+Druhý skript balíček nainstaluje do čistého systému, spustí v něm Puls na skryté obrazovce, přehraje skladbu v každém formátu a obrázky okna nechá v `build/tries`.
 
 Proměnná `PULS_HOME=/nějaká/složka` spustí přehrávač s odděleným profilem a `PULS_AUDIO_OUTPUT=null` bez zvuku.

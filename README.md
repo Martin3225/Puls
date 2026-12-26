@@ -63,7 +63,16 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 ## Install
 
-Developed on Arch Linux with KDE Plasma. It needs Qt 6.8 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
+Packages are in [Releases](https://github.com/Martin3225/Puls/releases), each one tried in a clean system of its kind:
+
+| System | File | Install it with |
+| --- | --- | --- |
+| Ubuntu 26.04 | `.deb` | `sudo apt install ./puls_*.deb` |
+| Fedora 45 | `.fc45.x86_64.rpm` | `sudo dnf install ./puls-*.rpm` |
+| openSUSE Tumbleweed | `.suse.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./puls-*.rpm` |
+| Debian 13, Ubuntu 24.04, Linux Mint 22 and others | `.AppImage` | allow it to run and open it |
+
+Puls is developed on Arch Linux with KDE Plasma. From the source it needs Qt 6.10 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
 
 ```bash
 sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-tools mpvqt kwindowsystem kdbusaddons kwayland ffmpeg pipewire taglib sqlite

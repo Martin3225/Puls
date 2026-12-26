@@ -1,0 +1,12 @@
+# What it takes to build and test Puls on openSUSE Tumbleweed.
+# FFmpeg is the one that its libmpv uses, two of them in one program would only be asking for trouble.
+ARG BASE
+FROM ${BASE}
+RUN zypper --non-interactive install --no-recommends \
+    cmake gcc-c++ ninja pkgconf-pkg-config rpm-build util-linux \
+    qt6-base-devel qt6-declarative-devel qt6-shadertools-devel qt6-svg-devel qt6-tools-devel qt6-linguist-devel \
+    kf6-kdbusaddons-devel kf6-kwindowsystem-devel mpvqt-devel kwayland6-devel \
+    ffmpeg-8-libavcodec-devel ffmpeg-8-libavformat-devel ffmpeg-8-libavutil-devel ffmpeg-8-libswresample-devel \
+    pipewire-devel sqlite3-devel libtag-devel \
+    ffmpeg python3 rsync qt6-declarative-imports \
+    && zypper clean -a
