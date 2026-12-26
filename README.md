@@ -59,7 +59,7 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 - **Nothing is drawn when nobody looks.** With the window hidden or the music paused, the visualisation stops completely.
 - **Your files are safe.** Tags are written to a copy, which replaces the song only after its sound proves identical.
-- **It is tested like it is used.** Besides unit tests, one test drives the real window with a mouse and a keyboard on a hidden screen.
+- **It is tested by real use.** I listen to my own music with it, and there are automatic tests too.
 
 ## Install
 
