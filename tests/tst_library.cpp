@@ -246,7 +246,9 @@ private slots:
             QVERIFY2(std::abs(length - 3000) < 150, qPrintable(QString("%1: %2 ms").arg(suffix).arg(length)));
         }
         for (const QString &type : promised) {
-            QVERIFY2(tried.contains(types.mimeTypeForName(type).name()), qPrintable(type));
+            if (const QMimeType known = types.mimeTypeForName(type); known.isValid()) { // not every system has all the names
+                QVERIFY2(tried.contains(known.name()), qPrintable(type));
+            }
         }
     }
 

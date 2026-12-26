@@ -114,7 +114,9 @@ Item {
             clip: true
             model: root.songs
             delegate: SongTile {
-                view: root
+                menu: root.menu
+                marked: trackId === root.marked
+                onActivated: root.activate(index, trackId)
             }
             ScrollBar.vertical: SlimScroll {
                 inset: root.covered

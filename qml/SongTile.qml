@@ -11,8 +11,10 @@ Item {
     required property string cover
     required property bool favorite
     readonly property bool current: trackId === Player.trackId
-    property SongsView view
-    readonly property bool marked: trackId === view?.marked
+    property SongMenu menu
+    property bool marked: false
+
+    signal activated
 
     width: GridView.view?.cellWidth ?? 0
     height: GridView.view?.cellHeight ?? 0
@@ -68,9 +70,9 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: event => {
             if (event.button === Qt.RightButton)
-                root.view.menu.openAt(root.trackId, mouse, event.x, event.y);
+                root.menu.openAt(root.trackId, mouse, event.x, event.y);
             else
-                root.view.activate(root.index, root.trackId);
+                root.activated();
         }
     }
     Rectangle {
@@ -97,7 +99,7 @@ Item {
         active: hover.hovered
         sourceComponent: QuickActions {
             trackId: root.trackId
-            menu: root.view.menu
+            menu: root.menu
         }
     }
 }

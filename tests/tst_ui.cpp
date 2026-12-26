@@ -1530,12 +1530,14 @@ private slots:
             QMimeData data;
             data.setUrls(urls);
             // Other programs offer to move a file, too; then they may delete theirs.
-            const QPointF place(300, 300);
+            // Whole numbers for the Qt that knows no others.
+            using Point = std::conditional_t<std::is_constructible_v<QDragEnterEvent, QPointF, Qt::DropActions, const QMimeData *, Qt::MouseButtons, Qt::KeyboardModifiers>, QPointF, QPoint>;
+            const Point place(300, 300);
             QDragEnterEvent enter(place, Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
             QCoreApplication::sendEvent(m_window, &enter);
             QVERIFY(enter.isAccepted());
             QCOMPARE(enter.dropAction(), Qt::CopyAction);
-            QDragMoveEvent move(place + QPointF(5, 5), Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
+            QDragMoveEvent move(place + Point(5, 5), Qt::MoveAction | Qt::CopyAction, &data, Qt::LeftButton, {});
             QCoreApplication::sendEvent(m_window, &move);
             QVERIFY(move.isAccepted());
             QCOMPARE(move.dropAction(), Qt::CopyAction);

@@ -41,6 +41,7 @@ signals:
 
 private:
     void load();
+    void arrive(); // the picture moves, after the start or after a jump
     void prepareNext();
     void setReady(bool ready);
     void setError(const QString &error);

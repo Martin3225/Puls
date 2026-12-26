@@ -60,19 +60,11 @@ VideoItem::VideoItem(QQuickItem *parent)
         m_loaded = true;
         askForTime();
     });
-    connect(mpvController(), &MpvController::playbackRestart, this, [this] {
-        if (m_jump.isValid()) {
-            // Rather too early next time than too late.
-            const double took = static_cast<double>(m_jump.elapsed()) / 1000.0;
-            (m_ready ? m_jumpTakes : s_openingTakes) = std::clamp(1.1 * took + 0.15, 0.3, 5.0);
-            m_jump.invalidate();
-        }
-        if (m_loaded && !m_ready) {
-            setReady(true);
-            prepareNext();
-        }
-        askForTime();
-    });
+#if MPVQT_VERSION >= 0x10200
+    connect(mpvController(), &MpvController::playbackRestart, this, &VideoItem::arrive);
+#else
+    observeProperty(QStringLiteral("seeking"), MPV_FORMAT_FLAG); // ends at the same moment
+#endif
     connect(mpvController(), &MpvController::endFile, this, [this](const QString &reason) {
         m_loaded = false;
         if (reason == u"error") {
@@ -92,6 +84,8 @@ VideoItem::VideoItem(QQuickItem *parent)
             emit aspectChanged();
         } else if (property == u"duration") {
             m_length = value.toDouble();
+        } else if (property == u"seeking" && value.isValid() && !value.toBool()) {
+            arrive();
         }
     });
     connect(mpvController(), &MpvController::asyncReply, this, [this](const QVariant &data, mpv_event event) {
@@ -174,6 +168,21 @@ void VideoItem::load()
     setProperty(QStringLiteral("start"), QString::number(start, 'f', 3));
     command({QStringLiteral("loadfile"), stream->url});
     m_jump.start();
+}
+
+void VideoItem::arrive()
+{
+    if (m_jump.isValid()) {
+        // Rather too early next time than too late.
+        const double took = static_cast<double>(m_jump.elapsed()) / 1000.0;
+        (m_ready ? m_jumpTakes : s_openingTakes) = std::clamp(1.1 * took + 0.15, 0.3, 5.0);
+        m_jump.invalidate();
+    }
+    if (m_loaded && !m_ready) {
+        setReady(true);
+        prepareNext();
+    }
+    askForTime();
 }
 
 void VideoItem::prepareNext()
