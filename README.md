@@ -63,7 +63,13 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/Martin3225/Puls/releases/latest) and run the command in the folder where you saved it:
+On Arch Linux, Puls is in the [AUR](https://aur.archlinux.org/packages/puls):
+
+```bash
+paru -S puls
+```
+
+Elsewhere, download the file for your system from the [latest release](https://github.com/Martin3225/Puls/releases/latest) and run the command in the folder where you saved it:
 
 | System | File | Command |
 | --- | --- | --- |
@@ -76,7 +82,7 @@ The AppImage needs no installation. All files are for 64-bit Intel and AMD proce
 
 Downloads and videos also need `yt-dlp` with `deno` or Node 22, phone sync needs `rsync` and KDE Connect. When `yt-dlp` is missing, the page Downloads shows the command that gets it on your system.
 
-### Arch Linux and building from source
+### Building from source
 
 Puls is developed on Arch Linux with KDE Plasma. It needs Qt 6.10 or newer, KDE Frameworks 6, MpvQt, FFmpeg, PipeWire and TagLib:
 

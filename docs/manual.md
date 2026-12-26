@@ -6,6 +6,8 @@ Puls speaks English and Czech by the language of your system. You can fix one of
 
 ## Installation
 
+On Arch Linux from the [AUR](https://aur.archlinux.org/packages/puls), for example with `paru -S puls`. For other distributions there are packages and an AppImage, see the [README](../README.md#install). From the source:
+
 ```bash
 scripts/install.sh
 ```
@@ -20,7 +22,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 
 Elsewhere the page Downloads shows the right command when `yt-dlp` is missing. Debian and Ubuntu have both too old for YouTube, so there they come straight from their authors into `~/.local/bin`, and `yt-dlp -U` and `deno upgrade` update them.
 
-For other distributions there are packages and an AppImage, see the [README](../README.md#install). The AppImage has everything inside except for PipeWire and the graphics drivers. Unlike the packages, it goes on drawing under a window that covers it and decodes videos on the processor.
+The AppImage has everything inside except for PipeWire and the graphics drivers. Unlike the packages, it goes on drawing under a window that covers it and decodes videos on the processor.
 
 ## What it does
 

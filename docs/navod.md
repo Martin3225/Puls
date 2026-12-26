@@ -6,6 +6,8 @@ Puls mluví česky i anglicky podle jazyka systému. Napevno ho nastavíš v Nas
 
 ## Instalace
 
+Na Arch Linuxu z [AUR](https://aur.archlinux.org/packages/puls), třeba příkazem `paru -S puls`. Pro ostatní distribuce jsou připravené balíčky a AppImage, viz [README](../README.md#install). Ze zdrojového kódu:
+
 ```bash
 scripts/install.sh
 ```
@@ -20,7 +22,7 @@ sudo pacman -S --needed yt-dlp deno rsync kdeconnect
 
 Jinde správný příkaz ukáže stránka Stahování, když `yt-dlp` chybí. Debian a Ubuntu mají obojí na YouTube příliš staré, takže se tam stahuje přímo od autorů do `~/.local/bin`. Aktualizuje se to příkazy `yt-dlp -U` a `deno upgrade`.
 
-Pro ostatní distribuce jsou připravené balíčky a AppImage, viz [README](../README.md#install). AppImage má všechno potřebné v sobě, kromě PipeWire a ovladačů grafiky. Oproti balíčkům kreslí dál, i když ho zakrývá jiné okno, a video dekóduje procesorem.
+AppImage má všechno potřebné v sobě, kromě PipeWire a ovladačů grafiky. Oproti balíčkům kreslí dál, i když ho zakrývá jiné okno, a video dekóduje procesorem.
 
 ## Co umí
 
