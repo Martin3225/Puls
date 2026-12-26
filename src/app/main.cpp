@@ -135,10 +135,11 @@ int main(int argc, char **argv)
             unneeded.start();
         }
     };
-    QObject::connect(window, &QWindow::visibleChanged, &application, update);
-    QObject::connect(&services.player, &Puls::Player::playingChanged, &application, update);
-    QObject::connect(&services.downloads, &Puls::Downloads::countsChanged, &application, update);
-    QObject::connect(&services.phoneSync, &Puls::PhoneSync::stateChanged, &application, update);
+    // Bound to the timer, because the window hides once more at the very end, when only the engine is left.
+    QObject::connect(window, &QWindow::visibleChanged, &unneeded, update);
+    QObject::connect(&services.player, &Puls::Player::playingChanged, &unneeded, update);
+    QObject::connect(&services.downloads, &Puls::Downloads::countsChanged, &unneeded, update);
+    QObject::connect(&services.phoneSync, &Puls::PhoneSync::stateChanged, &unneeded, update);
 
     QObject::connect(&instance, &KDBusService::activateRequested, &application,
                      [&services](const QStringList &arguments, const QString &folder) { obey(services, arguments, folder, true); });
