@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -78,6 +79,9 @@ std::unique_ptr<FfmpegSource> FfmpegSource::open(const std::string &path, double
         source->m_duration = static_cast<double>(stream->duration) * av_q2d(stream->time_base);
     } else if (source->m_format->duration != AV_NOPTS_VALUE) {
         source->m_duration = static_cast<double>(source->m_format->duration) / AV_TIME_BASE;
+    }
+    if (stream->duration > 0 && std::strstr(source->m_format->iformat->name, "mp4")) {
+        source->m_end = (stream->start_time == AV_NOPTS_VALUE ? 0 : stream->start_time) + stream->duration;
     }
     if (startSeconds > 0.0 && !source->seek(startSeconds)) {
         error = "cannot seek";
@@ -219,13 +223,22 @@ bool FfmpegSource::convert(const AVFrame *frame)
         m_seekTarget = -1.0;
     }
 
-    const int capacity = swr_get_out_samples(m_resampler, frame->nb_samples);
+    // The encoder fills up the last frame with silence. FFmpeg cuts it off itself only since version 9.
+    int samples = frame->nb_samples;
+    if (m_end >= 0 && frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+        const std::int64_t left = av_rescale_q(m_end - frame->best_effort_timestamp, m_format->streams[m_stream]->time_base, {1, frame->sample_rate});
+        if (left > 0 && left < samples) {
+            samples = static_cast<int>(left);
+        }
+    }
+
+    const int capacity = swr_get_out_samples(m_resampler, samples);
     if (capacity < 0) {
         return false;
     }
     m_scratch.resize(static_cast<std::size_t>(capacity) * kChannels);
     auto *out = reinterpret_cast<std::uint8_t *>(m_scratch.data());
-    const int produced = swr_convert(m_resampler, &out, capacity, frame->extended_data, frame->nb_samples);
+    const int produced = swr_convert(m_resampler, &out, capacity, const_cast<const std::uint8_t **>(frame->extended_data), samples);
     append(produced);
     return produced >= 0;
 }

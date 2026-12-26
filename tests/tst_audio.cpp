@@ -681,7 +681,8 @@ private slots:
         QTest::addColumn<double>("tolerance");
         QTest::newRow("wav 48k") << "wav" << QStringList{"-c:a", "pcm_f32le"} << 48000 << 1e-6;
         QTest::newRow("flac 44.1k") << "flac" << QStringList{"-c:a", "flac"} << 44100 << 0.01;
-        QTest::newRow("aac in m4a") << "m4a" << QStringList{"-c:a", "aac", "-b:a", "256k"} << 44100 << 0.06;
+        // Before FFmpeg 9.1 its encoder put noise in the place of a tone that has just begun, unless told not to.
+        QTest::newRow("aac in m4a") << "m4a" << QStringList{"-c:a", "aac", "-b:a", "256k", "-aac_pns", "0"} << 44100 << 0.06;
         QTest::newRow("mp3") << "mp3" << QStringList{"-c:a", "libmp3lame", "-b:a", "320k"} << 44100 << 0.06;
     }
     // One continuous tone cut into two files has to come out as one continuous tone.

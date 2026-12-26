@@ -46,6 +46,7 @@ private:
     int m_inputChannels = 0;
     int m_errors = 0;
     double m_duration = 0.0;
+    std::int64_t m_end = -1; // of the sound in an MP4, on the stream's own clock; negative when unknown
     double m_seekTarget = -1.0; // seconds on the stream's own clock, negative when not seeking
     std::int64_t m_drop = 0; // output frames still to be thrown away after a seek
     bool m_fast = false;
