@@ -80,6 +80,13 @@ const Known *recognise(const QString &error)
     return found == kKnown.end() ? nullptr : &*found;
 }
 
+// ~/.local/bin is where installCommand() puts things, and not every desktop has it in PATH.
+QString find(const QString &name)
+{
+    const QString found = QStandardPaths::findExecutable(name);
+    return !found.isEmpty() ? found : QStandardPaths::findExecutable(name, {QDir::homePath() + QStringLiteral("/.local/bin")});
+}
+
 } // namespace
 
 QString program()
@@ -88,8 +95,7 @@ QString program()
     if (!chosen.isEmpty()) {
         return QFile::exists(chosen) ? chosen : QString();
     }
-    const QString found = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"));
-    return !found.isEmpty() ? found : QStandardPaths::findExecutable(QStringLiteral("yt-dlp"), {QDir::homePath() + QStringLiteral("/.local/bin")});
+    return find(QStringLiteral("yt-dlp"));
 }
 
 QString missing()
@@ -99,7 +105,7 @@ QString missing()
 
 QString installCommand()
 {
-    // YouTube also needs a JavaScript runtime, deno or Node.
+    // YouTube also needs a JavaScript runtime, Deno or Node 22 and newer.
     const auto has = [](const char *manager) { return !QStandardPaths::findExecutable(QLatin1StringView(manager)).isEmpty(); };
     if (has("pacman")) {
         return QStringLiteral("sudo pacman -S yt-dlp deno");
@@ -110,18 +116,21 @@ QString installCommand()
     if (has("zypper")) {
         return QStringLiteral("sudo zypper install yt-dlp nodejs-default");
     }
-    // Debian and Ubuntu have a yt-dlp too old for YouTube, so it comes from its authors.
-    const QString download = QStringLiteral("curl -L --create-dirs -o ~/.local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux "
-                                            "&& chmod +x ~/.local/bin/yt-dlp");
-    return has("apt") ? QStringLiteral("sudo apt install curl nodejs && ") + download : download;
+    // Debian and Ubuntu have both too old for YouTube, so they come from their authors.
+    const QString download = QStringLiteral("mkdir -p ~/.local/bin && cd ~/.local/bin "
+                                            "&& curl -fL -o yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux "
+                                            "-o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip "
+                                            "&& unzip -o deno.zip && rm deno.zip && chmod +x yt-dlp deno");
+    return has("apt") ? QStringLiteral("sudo apt install curl unzip && ") + download : download;
 }
 
 void start(QProcess &process, const QStringList &arguments)
 {
     QStringList all{QStringLiteral("--ignore-config"), QStringLiteral("--no-warnings")};
-    // YouTube needs a JavaScript runtime. Deno is found by yt-dlp itself, Node has to be allowed.
-    if (QStandardPaths::findExecutable(QStringLiteral("deno")).isEmpty()
-        && !QStandardPaths::findExecutable(QStringLiteral("node")).isEmpty()) {
+    // YouTube needs a JavaScript runtime.
+    if (const QString deno = find(QStringLiteral("deno")); !deno.isEmpty()) {
+        all << QStringLiteral("--js-runtimes") << QStringLiteral("deno:") + deno;
+    } else if (!find(QStringLiteral("node")).isEmpty()) {
         all << QStringLiteral("--js-runtimes") << QStringLiteral("node");
     }
     QProcessEnvironment environment;

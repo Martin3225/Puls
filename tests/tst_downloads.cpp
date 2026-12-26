@@ -524,7 +524,31 @@ private slots:
         QVERIFY(commands[1].startsWith("sudo dnf "));
         QVERIFY(commands[2].startsWith("sudo zypper "));
         QVERIFY(commands[3].startsWith("sudo apt "));
-        QVERIFY(commands[4].startsWith("curl "));
+        QVERIFY(commands[4].startsWith("mkdir "));
+    }
+
+    void denoOutsideOfPath()
+    {
+        const QByteArray home = qgetenv("HOME"), path = qgetenv("PATH"), ytDlp = qgetenv("PULS_YTDLP");
+        QTemporaryDir person;
+        const QString folder = person.filePath(".local/bin/");
+        QVERIFY(QDir().mkpath(folder));
+        for (const QString &name : {folder + "deno", folder + "echo"}) {
+            QFile program(name);
+            QVERIFY(program.open(QFile::WriteOnly) && program.write("#!/bin/sh\necho \"$@\"\n") > 0);
+            QVERIFY(program.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        }
+        qputenv("HOME", person.path().toUtf8());
+        qputenv("PATH", "/nowhere");
+        qputenv("PULS_YTDLP", (folder + "echo").toUtf8());
+        QProcess process;
+        YtDlp::start(process, {"link"});
+        const bool finished = process.waitForFinished(10000);
+        qputenv("HOME", home);
+        qputenv("PATH", path);
+        qputenv("PULS_YTDLP", ytDlp);
+        QVERIFY(finished);
+        QVERIFY(process.readAllStandardOutput().trimmed().endsWith(("--js-runtimes deno:" + folder + "deno link").toUtf8()));
     }
 
     void failures()
