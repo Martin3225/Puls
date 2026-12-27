@@ -116,4 +116,6 @@ packaging/try.sh build/packages/puls_1.1.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
 
 Druhý skript balíček nainstaluje do čistého systému, spustí v něm Puls na skryté obrazovce, přehraje skladbu v každém formátu a obrázky okna nechá v `build/tries`.
 
+Jestli balíčky v AUR pořád fungují se současným Arch Linuxem, se každý den kontroluje na GitHubu, a jednou týdně se tam `puls` přeloží i ze zdrojového kódu (`.github/workflows/aur.yml`).
+
 Proměnná `PULS_HOME=/nějaká/složka` spustí přehrávač s odděleným profilem a `PULS_AUDIO_OUTPUT=null` bez zvuku.

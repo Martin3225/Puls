@@ -1,0 +1,27 @@
+# Arch Linux moves on all the time, so this looks whether the packages in the AUR still work with it.
+# When it fails, build the archive again (packaging/build.sh arch) and raise pkgrel, or repair the source.
+name: AUR
+
+on:
+  schedule:
+    - cron: '23 4 * * *'  # every day
+    - cron: '41 5 * * 1'  # on Mondays, builds from the source too
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.package }} (${{ matrix.repositories }})
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(github.event.schedule == '23 4 * * *' && '["puls-player-bin"]' || github.event.schedule && '["puls"]' || '["puls-player-bin", "puls"]') }}
+        repositories: [stable, testing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash packaging/check-aur.sh ${{ matrix.package }} ${{ matrix.repositories }}

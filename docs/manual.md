@@ -116,4 +116,6 @@ packaging/try.sh build/packages/puls_1.1.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
 
 The second script installs the package into a clean system, starts Puls there on a hidden screen, plays a song of every format and leaves pictures of the window in `build/tries`.
 
+Whether the packages in the AUR still work with the present Arch Linux is checked on GitHub every day, and once a week `puls` is built from the source there (`.github/workflows/aur.yml`).
+
 `PULS_HOME=/some/folder` starts the player with a separate profile and `PULS_AUDIO_OUTPUT=null` without sound.
