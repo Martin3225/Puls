@@ -21,6 +21,7 @@
 #include <QMimeData>
 #include <QMutex>
 #include <QOpenGLContext>
+#include <QPalette>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -1612,17 +1613,98 @@ private slots:
             }
             return pulse;
         };
-        QVERIFY(colours() > 1);
-        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
-        QVERIFY(m_services->settings.stillBackdrop());
-        QTest::qWait(100);
+        QVERIFY(m_services->settings.stillBackdrop()); // unless somebody wants it otherwise
         QCOMPARE(colours(), 1);
         QVERIFY(strongest() > 0.05); // the cover goes on
         picture("62-still-backdrop");
         QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
         QVERIFY(!m_services->settings.stillBackdrop());
         QVERIFY(colours() > 1);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
+        QVERIFY(m_services->settings.stillBackdrop());
+        QTest::qWait(100);
+        QCOMPARE(colours(), 1);
         page->setProperty("contentY", 0);
+    }
+
+    // Songs without a cover have the colour of the system, or one of their own when that is wanted.
+    void coloursWithoutACover()
+    {
+        QTemporaryDir folder;
+        QList<QUrl> songs;
+        for (const char *name : {"one.wav", "two.wav"}) {
+            const QString file = folder.filePath(name);
+            QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "sine=frequency=110:duration=60", file}), 0);
+            songs.append(QUrl::fromLocalFile(file));
+        }
+        const QPalette before = QGuiApplication::palette();
+        const auto setSystem = [&before](const QColor &colour) {
+            QPalette palette = before;
+            palette.setColor(QPalette::Accent, colour);
+            QGuiApplication::setPalette(palette);
+        };
+        const Artwork &artwork = m_services->artwork;
+        const auto hue = [&artwork] { return artwork.accent().hsvHue(); };
+        const auto playFile = [this, &artwork](const QUrl &song) {
+            const qint64 last = m_services->player.trackId();
+            m_services->app.open({song});
+            return QTest::qWaitFor([&] { return m_services->player.trackId() != last && artwork.cover().isEmpty(); }, 5000);
+        };
+
+        setSystem(QColor(0, 144, 20));
+        QVERIFY(playFile(songs[0]));
+        QVERIFY(std::abs(hue() - 128) <= 1);
+        const QString green = artwork.backdrop();
+        QTRY_COMPARE(wrongPicture(), QString());
+        QTest::qWait(1000);
+        picture("63-system-colour");
+        QVERIFY(playFile(songs[1]));
+        QCOMPARE(artwork.backdrop(), green);
+        QVERIFY(std::abs(hue() - 128) <= 1);
+        // It changes with the system, even to a grey one.
+        setSystem(QColor(200, 30, 30));
+        QTRY_VERIFY(hue() <= 1 || hue() >= 359);
+        QVERIFY(artwork.backdrop() != green);
+        setSystem(QColor(128, 128, 128));
+        QTRY_VERIFY(artwork.accent().hsvSaturationF() < 0.2);
+
+        QVERIFY(click("Settings"));
+        QTest::qWait(500);
+        const auto toggle = [this] { return find("Random colours without a cover", {"name"}, m_window->contentItem()); };
+        QVERIFY(toggle());
+        QQuickItem *page = scrolled(toggle());
+        QVERIFY(page);
+        page->setProperty("contentY", toggle()->mapToItem(page, QPointF()).y() - 200);
+        QTest::qWait(100);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
+        QVERIFY(m_services->settings.randomColours());
+        QTRY_VERIFY(artwork.accent().hsvSaturationF() > 0.25);
+        picture("64-random-colours");
+        const QString own = artwork.backdrop();
+        QVERIFY(playFile(songs[0]));
+        QVERIFY(artwork.backdrop() != own);
+        QTRY_COMPARE(wrongPicture(), QString());
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, centre(toggle()));
+        QVERIFY(!m_services->settings.randomColours());
+        QTRY_VERIFY(artwork.accent().hsvSaturationF() < 0.2);
+        page->setProperty("contentY", 0);
+
+        // Covers do not care about the system.
+        const auto &tracks = m_services->library.tracks();
+        const auto covered = std::find_if(tracks.begin(), tracks.end(), [](const Track &track) { return track.hasCover && !track.missing; });
+        if (covered != tracks.end()) {
+            m_services->player.playTracks({covered->id}, 0);
+            QTRY_VERIFY(!artwork.cover().isEmpty());
+            QTest::qWait(500);
+            const QString backdrop = artwork.backdrop();
+            const QColor accent = artwork.accent();
+            setSystem(QColor(0, 144, 20));
+            QTest::qWait(200);
+            QCOMPARE(artwork.backdrop(), backdrop);
+            QCOMPARE(artwork.accent(), accent);
+        }
+        QGuiApplication::setPalette(before);
+        QVERIFY(click("Songs"));
     }
 
     void stage()
@@ -1815,7 +1897,6 @@ private slots:
 
     void softEdges()
     {
-        m_services->settings.setStillBackdrop(true);
         m_window->resize(1180, 520);
         for (const auto &[name, inside, file] : {std::tuple("Mixes", "New mix by rules", "70-edge-mixes"), std::tuple("Settings", "Keyboard shortcuts", "71-edge-settings")}) {
             QVERIFY(click(QString::fromUtf8(name)));
@@ -1829,7 +1910,6 @@ private slots:
             page->setProperty("contentY", 0);
         }
         m_window->resize(1180, 740);
-        m_services->settings.setStillBackdrop(false);
         QVERIFY(click("Songs"));
     }
 
@@ -1990,7 +2070,6 @@ private slots:
         QTest::qWait(300);
         picture("40-downloads");
         m_window->resize(1180, 520);
-        m_services->settings.setStillBackdrop(true);
         QTest::qWait(1200);
         QQuickItem *list = scrolled(find("Second one, which takes a while"));
         QVERIFY(list);
@@ -1998,7 +2077,6 @@ private slots:
         QVERIFY2(first <= 8 && last > 20, qPrintable(QString("%1, %2").arg(first).arg(last)));
         list->setProperty("contentY", list->property("contentY").toDouble() + 30);
         picture("72-edge-downloads");
-        m_services->settings.setStillBackdrop(false);
         m_window->resize(1180, 740);
         QTRY_VERIFY_WITH_TIMEOUT(m_services->library.findByYoutubeId("uitest00009"), 5000);
         m_services->downloads.cancel(m_services->downloads.data(m_services->downloads.index(1), Downloads::NumberRole).toInt());
@@ -2295,6 +2373,7 @@ private slots:
             QSKIP("a measurement, only on request (PULS_BENCH=1)");
         }
         const QSize before = m_window->size();
+        m_services->settings.setStillBackdrop(false); // the most work there can be
         m_window->resize(2048, 1152); // 2560 × 1440 at 125 %
         QTest::qWait(500);
         play();
@@ -2333,6 +2412,7 @@ private slots:
         m_services->player.pause();
         QTest::qWait(1500);
         measure("pozastaveno", 2000, [] { });
+        m_services->settings.setStillBackdrop(true);
         m_window->resize(before);
         QTest::qWait(300);
     }

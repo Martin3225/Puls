@@ -188,6 +188,17 @@ ScrollPage {
             }
         }
         SettingRow {
+            title: qsTr("Random colours without a cover")
+            note: qsTr("Every song without a cover has its own colours instead of the accent colour of the system")
+
+            Toggle {
+                name: qsTr("Random colours without a cover")
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Settings.randomColours
+                onToggled: checked => Settings.randomColours = checked
+            }
+        }
+        SettingRow {
             title: qsTr("Pulse with the beat")
             note: qsTr("The cover and the background react to the bass while the window is visible and music plays")
 

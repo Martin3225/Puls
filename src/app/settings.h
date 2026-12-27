@@ -62,7 +62,8 @@ class Settings : public QObject
     PULS_SETTING(QString, language, setLanguage, QString()) // nothing for the language of the system, see chooseLanguage
     PULS_SETTING(int, colours, setColours, 0) // 0 as the system, 1 light, 2 dark
     PULS_SETTING(bool, pulse, setPulse, true)
-    PULS_SETTING(bool, stillBackdrop, setStillBackdrop, false) // only the cover pulses
+    PULS_SETTING(bool, stillBackdrop, setStillBackdrop, true) // only the cover pulses
+    PULS_SETTING(bool, randomColours, setRandomColours, false) // of songs without a cover, instead of the system's
     PULS_SETTING(int, stageStyle, setStageStyle, 0) // 0 cover, 1 black hole
     PULS_SETTING(bool, systemFrame, setSystemFrame, false)
     PULS_SETTING(bool, keepRunning, setKeepRunning, false)

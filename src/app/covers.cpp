@@ -5,14 +5,17 @@
 #include "core/tagio.h"
 #include "core/trackmodel.h"
 #include "previews.h"
+#include "settings.h"
 
 #include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QFutureWatcher>
+#include <QGuiApplication>
 #include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPalette>
 #include <QSaveFile>
 #include <QtConcurrentRun>
 
@@ -77,17 +80,36 @@ void blur(QImage &image, int radius)
     }
 }
 
-// Songs without a picture get a gradient of their own.
-QImage gradientFor(qint64 track, const QSize &size)
+// Songs without a picture get a gradient of the given colour, or one of their own when there is none.
+QImage gradientFor(qint64 track, const QColor &colour, const QSize &size)
 {
-    const int hue = static_cast<int>(qHash(track, 77) % 360);
+    const bool given = colour.isValid();
+    const int hue = given ? colour.hslHue() : static_cast<int>(qHash(track, 77) % 360);
+    const int strength = given ? colour.hslSaturation() : 255;
+    const int turn = given ? 20 : 50;
     QImage image(size, QImage::Format_RGB32);
     QPainter painter(&image);
     QLinearGradient gradient(0, 0, size.width(), size.height());
-    gradient.setColorAt(0.0, QColor::fromHsl(hue, 120, 120));
-    gradient.setColorAt(1.0, QColor::fromHsl((hue + 50) % 360, 110, 70));
+    gradient.setColorAt(0.0, QColor::fromHsl(hue, std::min(120, strength), 120));
+    gradient.setColorAt(1.0, QColor::fromHsl((hue + turn) % 360, std::min(110, strength), 70));
     painter.fillRect(image.rect(), gradient);
     return image;
+}
+
+// For black and white pictures and a system without colours.
+QColor colourless()
+{
+    return QColor::fromHsvF(0.6F, 0.12F, 0.8F);
+}
+
+// The accent colour of the system, as lively as the ones that come from covers.
+QColor systemColour()
+{
+    float hue = 0.0F;
+    float saturation = 0.0F;
+    float value = 0.0F;
+    QGuiApplication::palette().color(QPalette::Active, QPalette::Accent).getHsvF(&hue, &saturation, &value);
+    return hue < 0.0F || saturation < 0.1F ? colourless() : QColor::fromHsvF(hue, std::clamp(saturation, 0.3F, 0.85F), 0.9F);
 }
 
 } // namespace
@@ -222,10 +244,10 @@ QImage CoverStore::rounded(qint64 track, const QSize &box, double radius)
     return result;
 }
 
-QImage CoverStore::backdrop(qint64 track, const QString &version)
+QImage CoverStore::backdrop(qint64 track, const QString &version, const QColor &otherwise)
 {
     const QImage cover = thumbnail(track, version);
-    QImage image = cover.isNull() ? gradientFor(track, {64, 36})
+    QImage image = cover.isNull() ? gradientFor(track, otherwise, {64, 36})
                                   : cover.scaled(64, 36, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     blur(image, 5);
     return image;
@@ -234,7 +256,7 @@ QImage CoverStore::backdrop(qint64 track, const QString &version)
 QColor CoverStore::accent(qint64 track, const QString &version)
 {
     const QImage cover = thumbnail(track, version);
-    const QImage image = (cover.isNull() ? gradientFor(track, {64, 36})
+    const QImage image = (cover.isNull() ? gradientFor(track, {}, {64, 36})
                                          : cover.scaled(64, 36, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))
                              .convertToFormat(QImage::Format_RGB32);
     // The most colourful hue wins, not the most frequent one.
@@ -266,7 +288,7 @@ QColor CoverStore::accent(qint64 track, const QString &version)
         }
     }
     if (around(weights, best) < 0.012 * image.width() * image.height()) {
-        return QColor::fromHsvF(0.6F, 0.12F, 0.8F); // a black and white picture
+        return colourless();
     }
     const double saturation = saturations[best] / std::max(weights[best], 1e-6);
     return QColor::fromHsvF(static_cast<float>((best + 0.5) / kBins), static_cast<float>(std::clamp(saturation, 0.3, 0.85)), 0.9F);
@@ -297,7 +319,7 @@ public:
             if (kind == u"tile") {
                 m_image = m_store.tile(track, version, m_size, m_parts.value(3).toInt());
             } else if (kind == u"blur") {
-                m_image = m_store.backdrop(track, version);
+                m_image = m_store.backdrop(track, version, QColor::fromString(u'#' + m_parts.value(3)));
             } else if (kind == u"round") {
                 const QString box = m_parts.value(4);
                 m_image = m_store.rounded(track, {box.section(u'x', 0, 0).toInt(), box.section(u'x', 1, 1).toInt()},
@@ -331,39 +353,67 @@ QQuickImageResponse *CoverProvider::requestImageResponse(const QString &id, cons
 
 // --- artwork of the current song ------------------------------------------------------------
 
-Artwork::Artwork(CoverStore &store, const Library &library, const Player &player, QObject *parent)
+Artwork::Artwork(CoverStore &store, const Library &library, const Player &player, const Settings &settings, QObject *parent)
     : QObject(parent)
     , m_store(store)
     , m_library(library)
     , m_player(player)
-    , m_backdrop(QStringLiteral("image://cover/0/none/blur"))
-    , m_accent(QColor::fromHsvF(0.58F, 0.6F, 0.9F))
+    , m_settings(settings)
 {
-    connect(&player, &Player::trackChanged, this, &Artwork::update);
+    connect(&player, &Player::trackChanged, this, &Artwork::follow);
+    connect(&settings, &Settings::randomColoursChanged, this, &Artwork::update);
+    qGuiApp->installEventFilter(this);
+    update();
+}
+
+bool Artwork::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::ApplicationPaletteChange && object == qGuiApp) {
+        update();
+    }
+    return QObject::eventFilter(object, event);
+}
+
+void Artwork::follow()
+{
+    if (const Track *track = m_library.track(m_player.trackId())) { // or keep the colours of the last song
+        m_track = track->id;
+        m_cover = coverUrl(*track);
+        update();
+    }
 }
 
 void Artwork::update()
 {
-    const Track *track = m_library.track(m_player.trackId());
-    if (!track) {
-        return; // keep the colours of the last song
-    }
-    const QString cover = coverUrl(*track);
-    const QString version = cover.isEmpty() ? QStringLiteral("none") : cover.section(u'/', -1);
-    const QString backdrop = QStringLiteral("image://cover/%1/%2/blur").arg(track->id).arg(version);
-    if (cover == m_cover && backdrop == m_backdrop) {
+    const bool plain = m_cover.isEmpty() && !m_settings.randomColours();
+    const QColor colour = plain ? systemColour() : QColor();
+    const QString version = m_cover.isEmpty() ? QStringLiteral("none") : m_cover.section(u'/', -1);
+    // The same address for all songs in the colour of the system, so that nothing is painted anew between them.
+    const QString backdrop = plain ? QStringLiteral("image://cover/0/none/blur/") + colour.name().mid(1)
+                                   : QStringLiteral("image://cover/%1/%2/blur").arg(m_track).arg(version);
+    if (backdrop == m_backdrop) {
         return;
     }
-    m_cover = cover;
     m_backdrop = backdrop;
     emit changed();
-    QtConcurrent::run([store = &m_store, id = track->id, version] { return store->accent(id, version); })
+    if (plain) {
+        setAccent(colour);
+        return;
+    }
+    QtConcurrent::run([store = &m_store, id = m_track, version] { return store->accent(id, version); })
         .then(this, [this, backdrop](const QColor &accent) {
-            if (backdrop == m_backdrop && accent != m_accent) {
-                m_accent = accent;
-                emit accentChanged();
+            if (backdrop == m_backdrop) {
+                setAccent(accent);
             }
         });
+}
+
+void Artwork::setAccent(const QColor &accent)
+{
+    if (accent != m_accent) {
+        m_accent = accent;
+        emit accentChanged();
+    }
 }
 
 } // namespace Puls

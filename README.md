@@ -12,7 +12,7 @@ C++20 · Qt 6 / QML · PipeWire · FFmpeg · GLSL
 
 </div>
 
-The window takes its colours from the cover and pulses with the bass. Press <kbd>F</kbd> and the music takes over:
+The window takes its colours from the cover, which pulses with the bass. Press <kbd>F</kbd> and the music takes over:
 
 <table>
 <tr>

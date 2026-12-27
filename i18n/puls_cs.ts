@@ -1942,6 +1942,14 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Tmavé</translation>
     </message>
     <message>
+        <source>Random colours without a cover</source>
+        <translation>Náhodné barvy bez obalu</translation>
+    </message>
+    <message>
+        <source>Every song without a cover has its own colours instead of the accent colour of the system</source>
+        <translation>Každá skladba bez obalu má vlastní barvy místo barvy zvýraznění ze systému</translation>
+    </message>
+    <message>
         <source>Pulse with the beat</source>
         <translation>Pulzování do rytmu</translation>
     </message>

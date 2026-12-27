@@ -15,6 +15,7 @@ namespace Puls
 
 class Library;
 class Player;
+class Settings;
 
 // Cover pictures out of the songs' files, with small versions kept on disk. Safe to use from
 // any thread.
@@ -37,7 +38,8 @@ public:
     QImage tile(qint64 track, const QString &version, const QSize &size, int radius);
     // The full quality picture fitted into the box, the radius is a fraction of the box's width.
     QImage rounded(qint64 track, const QSize &box, double radius);
-    QImage backdrop(qint64 track, const QString &version);
+    // Songs without a cover get the colour `otherwise`, or one of their own when it is not valid.
+    QImage backdrop(qint64 track, const QString &version, const QColor &otherwise);
     QColor accent(qint64 track, const QString &version);
     // Path of the cached small picture for other programs, empty if there is no cover.
     QString thumbnailFile(qint64 track, const QString &version);
@@ -57,7 +59,7 @@ private:
 };
 
 // image://cover/<track>/<version>/ followed by tile/<radius>, round/<radius>/<width>x<height> or
-// blur; coverUrl() makes the first part.
+// blur[/<colour for a song without a cover>]; coverUrl() makes the first part.
 class CoverProvider : public QQuickAsyncImageProvider
 {
 public:
@@ -82,7 +84,7 @@ class Artwork : public QObject
     Q_PROPERTY(QColor accent READ accent NOTIFY accentChanged)
 
 public:
-    Artwork(CoverStore &store, const Library &library, const Player &player, QObject *parent);
+    Artwork(CoverStore &store, const Library &library, const Player &player, const Settings &settings, QObject *parent);
     static Artwork *create(QQmlEngine *, QJSEngine *);
 
     QString cover() const { return m_cover; }
@@ -93,15 +95,22 @@ signals:
     void changed();
     void accentChanged();
 
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override;
+
 private:
+    void follow();
     void update();
+    void setAccent(const QColor &accent);
 
     CoverStore &m_store;
     const Library &m_library;
     const Player &m_player;
+    const Settings &m_settings;
+    qint64 m_track = 0;
     QString m_cover;
     QString m_backdrop;
-    QColor m_accent;
+    QColor m_accent = QColor::fromHsvF(0.58F, 0.6F, 0.9F);
 };
 
 } // namespace Puls
