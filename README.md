@@ -63,11 +63,13 @@ The window takes its colours from the cover and pulses with the bass. Press <kbd
 
 ## Install
 
-On Arch Linux, Puls is in the [AUR](https://aur.archlinux.org/packages/puls):
+On Arch Linux, Puls is in the AUR as [puls-player-bin](https://aur.archlinux.org/packages/puls-player-bin), already built:
 
 ```bash
-paru -S puls
+paru -S puls-player-bin
 ```
+
+The package [puls](https://aur.archlinux.org/packages/puls) builds the same program on your computer. The package `puls-bin` is a different program.
 
 Elsewhere, download the file for your system from the [latest release](https://github.com/Martin3225/Puls/releases/latest) and run the command in the folder where you saved it:
 

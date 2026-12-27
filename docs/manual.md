@@ -6,7 +6,7 @@ Puls speaks English and Czech by the language of your system. You can fix one of
 
 ## Installation
 
-On Arch Linux from the [AUR](https://aur.archlinux.org/packages/puls), for example with `paru -S puls`. For other distributions there are packages and an AppImage, see the [README](../README.md#install). From the source:
+On Arch Linux from the AUR, for example with `paru -S puls-player-bin`; the package `puls` builds the same program on your computer. For other distributions there are packages and an AppImage, see the [README](../README.md#install). From the source:
 
 ```bash
 scripts/install.sh
@@ -109,8 +109,8 @@ ctest --test-dir build
 Packages for other distributions are built, tested and tried in containers, which takes `podman`, and KWin, Spectacle and FFmpeg for the trying:
 
 ```bash
-packaging/build.sh ubuntu26.04    # or fedora45, tumbleweed, appimage; the result is in build/packages
-packaging/try.sh build/packages/puls_1.0.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
+packaging/build.sh ubuntu26.04    # or fedora45, tumbleweed, arch, appimage; the result is in build/packages
+packaging/try.sh build/packages/puls_1.1.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
 ```
 
 The second script installs the package into a clean system, starts Puls there on a hidden screen, plays a song of every format and leaves pictures of the window in `build/tries`.

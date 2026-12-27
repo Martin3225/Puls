@@ -6,7 +6,7 @@ Puls mluví česky i anglicky podle jazyka systému. Napevno ho nastavíš v Nas
 
 ## Instalace
 
-Na Arch Linuxu z [AUR](https://aur.archlinux.org/packages/puls), třeba příkazem `paru -S puls`. Pro ostatní distribuce jsou připravené balíčky a AppImage, viz [README](../README.md#install). Ze zdrojového kódu:
+Na Arch Linuxu z AUR, třeba příkazem `paru -S puls-player-bin`; balíček `puls` tentýž program přeloží až u tebe. Pro ostatní distribuce jsou připravené balíčky a AppImage, viz [README](../README.md#install). Ze zdrojového kódu:
 
 ```bash
 scripts/install.sh
@@ -109,8 +109,8 @@ ctest --test-dir build
 Balíčky pro ostatní distribuce se sestavují, testují a zkoušejí v kontejnerech, k čemuž je potřeba `podman`, a ke zkoušce i KWin, Spectacle a FFmpeg:
 
 ```bash
-packaging/build.sh ubuntu26.04    # nebo fedora45, tumbleweed, appimage; výsledek je v build/packages
-packaging/try.sh build/packages/puls_1.0.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
+packaging/build.sh ubuntu26.04    # nebo fedora45, tumbleweed, arch, appimage; výsledek je v build/packages
+packaging/try.sh build/packages/puls_1.1.0-1~ubuntu26.04_amd64.deb ubuntu:26.04
 ```
 
 Druhý skript balíček nainstaluje do čistého systému, spustí v něm Puls na skryté obrazovce, přehraje skladbu v každém formátu a obrázky okna nechá v `build/tries`.

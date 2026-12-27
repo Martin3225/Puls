@@ -29,7 +29,7 @@ cat > "$run/session.sh" <<'S'
 # Everything of podman stays in the usual folder, only the screen comes from here.
 screen=$XDG_RUNTIME_DIR/puls-try
 env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME XDG_RUNTIME_DIR="$TRY_RUNTIME" DBUS_SESSION_BUS_ADDRESS="$TRY_BUS" podman run --rm --name "$TRY_NAME" --security-opt label=disable \
-    -e PULS_CPUS="${PULS_CPUS:-0-$(($(nproc) / 2))}" -v "$TRY_CACHE-apt:/var/cache/apt" -v "$TRY_CACHE-dnf:/var/cache/libdnf5" -v "$TRY_CACHE-zypp:/var/cache/zypp" \
+    -e PULS_CPUS="${PULS_CPUS:-0-$(($(nproc) / 2))}" -v "$TRY_CACHE-apt:/var/cache/apt" -v "$TRY_CACHE-dnf:/var/cache/libdnf5" -v "$TRY_CACHE-zypp:/var/cache/zypp" -v "$TRY_CACHE-pacman:/var/cache/pacman/pkg" \
     -v "$screen:/run/screen" -v "$TRY_PACKAGE:/package/$(basename "$TRY_PACKAGE"):ro" -v "$TRY_HERE:/packaging:ro" -v "$TRY_RESULTS:/results" \
     "$TRY_IMAGE" sh /packaging/try-inside.sh "/package/$(basename "$TRY_PACKAGE")" > "$TRY_RESULTS/log.txt" 2>&1 &
 container=$!

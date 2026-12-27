@@ -17,6 +17,7 @@ case "$package" in
     *.deb) apt-get update -qq && apt-get install -y -qq --no-install-recommends "$package" >/dev/null ;;
     *.rpm) if command -v dnf >/dev/null; then dnf -yq install --setopt=install_weak_deps=False "$package" >/dev/null
         else zypper -q --non-interactive install --no-recommends --allow-unsigned-rpm "$package" >/dev/null; fi ;;
+    *.pkg.tar.*) pacman -Syu --noconfirm --disable-sandbox >/dev/null && pacman -U --noconfirm --disable-sandbox "$package" >/dev/null ;;
 esac
 echo "== installed on $PRETTY_NAME"
 case "$ID" in
@@ -25,6 +26,7 @@ case "$ID" in
             libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri libfontconfig1 libharfbuzz0b libxkbcommon0 >/dev/null ;;
     fedora) dnf -yq install --setopt=install_weak_deps=False dbus-daemon dbus-tools pipewire pipewire-utils wireplumber dejavu-sans-fonts util-linux \
         mesa-dri-drivers libglvnd-egl libglvnd-glx fontconfig harfbuzz libxkbcommon >/dev/null ;;
+    arch) pacman -S --noconfirm --needed --disable-sandbox dbus wireplumber ttf-dejavu util-linux mesa >/dev/null ;;
     *) zypper -q --non-interactive install --no-recommends dbus-1-daemon dbus-1-tools pipewire pipewire-tools wireplumber dejavu-fonts util-linux \
         Mesa-dri Mesa-libEGL1 Mesa-libGL1 fontconfig libharfbuzz0 libxkbcommon0 >/dev/null ;;
 esac

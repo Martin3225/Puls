@@ -1,0 +1,10 @@
+# What it takes to build and test Puls on Arch Linux, for the package puls-player-bin in the AUR.
+ARG BASE
+FROM ${BASE}
+RUN pacman -Syu --noconfirm --needed --disable-sandbox \
+    base-devel cmake ninja \
+    qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-tools \
+    kdbusaddons kwindowsystem kwayland mpvqt \
+    ffmpeg pipewire sqlite taglib \
+    python rsync \
+    && pacman -Scc --noconfirm
