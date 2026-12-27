@@ -93,6 +93,7 @@ qt_add_qml_module(puls-app
         src/app/previews.cpp src/app/previews.h
         src/app/tagform.cpp src/app/tagform.h
         src/app/videolinks.cpp src/app/videolinks.h
+        src/app/videostore.cpp src/app/videostore.h
         src/app/ytdlp.cpp src/app/ytdlp.h
         src/app/videoitem.cpp src/app/videoitem.h
         src/app/visualizer.cpp src/app/visualizer.h
@@ -147,6 +148,7 @@ puls_test(tst_player puls-core)
 puls_test(tst_library puls-core)
 puls_test(tst_mixes puls-core)
 puls_test(tst_downloads puls-app)
+puls_test(tst_videos puls-app)
 puls_test(tst_sync puls-app)
 puls_test(tst_covers puls-app)
 puls_test(tst_sound puls-app)

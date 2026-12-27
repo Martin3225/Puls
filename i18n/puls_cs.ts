@@ -1581,6 +1581,10 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <source>The video could not be loaded.</source>
         <translation>Video se nepodařilo načíst.</translation>
     </message>
+    <message>
+        <source>The video did not load. Puls will try again in a moment.</source>
+        <translation>Video se nenačetlo. Puls to za chvíli zkusí znovu.</translation>
+    </message>
 </context>
 <context>
     <name>QueuePage</name>
@@ -1753,6 +1757,18 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
         <translation>Složka s hudbou</translation>
     </message>
     <message>
+        <source>Delete the saved videos?</source>
+        <translation>Smazat uložená videa?</translation>
+    </message>
+    <message>
+        <source>This frees %1. Videos that are no longer on YouTube cannot be saved again.</source>
+        <translation>Uvolní se %1. Videa, která už na YouTube nejsou, znovu uložit nepůjde.</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Smazat</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation>Přehrávání</translation>
     </message>
@@ -1863,6 +1879,39 @@ Je v souboru %2/puls.db. Když ho přejmenuješ, Puls začne s prázdnou.</trans
     <message>
         <source>The sound always comes from the file on the disk</source>
         <translation>Zvuk hraje vždycky ze souboru na disku</translation>
+    </message>
+    <message>
+        <source>Space for saved videos</source>
+        <translation>Místo pro uložená videa</translation>
+    </message>
+    <message>
+        <source>What you watch is saved and plays from the disk the next time. When the space runs out, the videos not seen for the longest time go first.</source>
+        <translation>Na co se díváš, to se uloží a příště hraje z disku. Když místo dojde, smažou se videa, která nikdo neviděl nejdéle.</translation>
+    </message>
+    <message>
+        <source>No limit</source>
+        <translation>Bez limitu</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <comment>saving of videos</comment>
+        <translation>Vypnuto</translation>
+    </message>
+    <message>
+        <source>Saved videos</source>
+        <translation>Uložená videa</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln video(s)</source>
+        <translation>
+            <numerusform>%Ln video</numerusform>
+            <numerusform>%Ln videa</numerusform>
+            <numerusform>%Ln videí</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete all</source>
+        <translation>Smazat vše</translation>
     </message>
     <message>
         <source>Appearance</source>

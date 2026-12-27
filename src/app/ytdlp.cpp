@@ -43,6 +43,7 @@ constexpr std::array kKnown{
     Known{"Premieres in", QT_TRANSLATE_NOOP("YtDlp", "The video has not started yet.")},
     Known{"live event will begin", QT_TRANSLATE_NOOP("YtDlp", "The video has not started yet.")},
     Known{"been removed", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube."), true},
+    Known{"was removed", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube."), true},
     Known{"been terminated", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube."), true},
     Known{"no longer available", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube."), true},
     Known{"unavailable", QT_TRANSLATE_NOOP("YtDlp", "The video is no longer on YouTube.")}, // YouTube says it by mistake, too
@@ -143,6 +144,9 @@ void start(QProcess &process, const QStringList &arguments)
 QString explain(const QByteArray &errors)
 {
     const QString last = lastError(errors);
+    if (!last.isEmpty()) {
+        qWarning("yt-dlp: %s", qPrintable(last));
+    }
     if (const Known *known = recognise(last)) {
         return Text::tr(known->meaning);
     }

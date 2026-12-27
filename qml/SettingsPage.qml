@@ -20,6 +20,15 @@ ScrollPage {
         }
     }
 
+    ConfirmDialog {
+        id: question
+
+        title: qsTr("Delete the saved videos?")
+        text: qsTr("This frees %1. Videos that are no longer on YouTube cannot be saved again.").arg(App.size(VideoStore.size))
+        action: qsTr("Delete")
+        onAccepted: VideoStore.clear()
+    }
+
     Section {
         title: qsTr("Playback")
 
@@ -129,6 +138,28 @@ ScrollPage {
                 options: ["480p", "720p", "1080p", "1440p", "4K"]
                 current: parent.parent.heights.indexOf(Settings.videoHeight)
                 onChosen: index => Settings.videoHeight = parent.parent.heights[index]
+            }
+        }
+        SettingRow {
+            readonly property list<int> spaces: [0, 10, 50, -1]
+
+            title: qsTr("Space for saved videos")
+            note: qsTr("What you watch is saved and plays from the disk the next time. When the space runs out, the videos not seen for the longest time go first.")
+
+            Choice {
+                options: [qsTr("Off", "saving of videos"), "10 GB", "50 GB", qsTr("No limit")]
+                current: parent.parent.spaces.indexOf(Settings.videoSpace)
+                onChosen: index => Settings.videoSpace = parent.parent.spaces[index]
+            }
+        }
+        SettingRow {
+            title: qsTr("Saved videos")
+            note: qsTr("%Ln video(s)", "", VideoStore.count) + "  ·  " + App.size(VideoStore.size)
+            visible: VideoStore.count > 0
+
+            PillButton {
+                text: qsTr("Delete all")
+                onClicked: question.open()
             }
         }
     }

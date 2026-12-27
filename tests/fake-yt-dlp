@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Answers like yt-dlp, without the internet. FAKE_VIDEOS is a folder with one JSON file per id
-(what `yt-dlp -J` would say) and song.m4a, the sound that every download gives."""
+(what `yt-dlp -J` would say) song.m4a, the sound that every download gives, and film.mp4, the picture of every video."""
 import json
 import os
 import re
@@ -40,7 +40,7 @@ if "-J" in arguments:
     sys.exit(0)
 
 if "--print" in arguments:  # the address of the picture alone
-    print(json.dumps({"url": os.path.join(folder, "film.mp4")}))
+    print(json.dumps({**info, "id": name, "url": os.path.join(folder, "film.mp4")}))
     sys.exit(0)
 
 target = option("-P")
@@ -49,5 +49,8 @@ for step in range(5):
     print(f"PULS {step * total // 4} {'NA' if step % 2 else total} {total} {'NA' if step == 0 else 2.5e6}", flush=True)
     time.sleep(0.02)
 time.sleep(info.get("wait", 0))
+if "-x" not in arguments:  # the picture alone
+    shutil.copy(info["url"], os.path.join(target, "video.mp4"))
+    sys.exit(0)
 shutil.copy(os.path.join(folder, "song.m4a"), os.path.join(target, "song.m4a"))
 json.dump(info, open(os.path.join(target, "song.info.json"), "w"))

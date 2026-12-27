@@ -92,6 +92,13 @@
             <numerusform>Loudness, energy and tempo for the mixes. Missing for %Ln songs.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln video(s)</source>
+        <translation>
+            <numerusform>%Ln video</numerusform>
+            <numerusform>%Ln videos</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>SongsPage</name>

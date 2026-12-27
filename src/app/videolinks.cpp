@@ -32,7 +32,6 @@ VideoLinks::VideoLinks(const Settings &settings, QObject *parent)
             finish(false);
         }
     });
-    connect(&settings, &Settings::videoHeightChanged, this, [this] { m_streams.clear(); });
 }
 
 VideoLinks::~VideoLinks()
@@ -44,7 +43,7 @@ VideoLinks::~VideoLinks()
 const VideoLinks::Stream *VideoLinks::find(const QString &videoId) const
 {
     const auto found = m_streams.constFind(videoId);
-    if (found == m_streams.constEnd()) {
+    if (found == m_streams.constEnd() || found->height != m_settings.videoHeight()) {
         return nullptr;
     }
     const qint64 age = QDateTime::currentMSecsSinceEpoch() - found->found;
@@ -65,6 +64,11 @@ void VideoLinks::request(const QString &videoId, bool urgent)
     next();
 }
 
+QString VideoLinks::format(int height)
+{
+    return QStringLiteral("bestvideo[height<=?%1][protocol^=http]/bestvideo[height<=?%1]/best[height<=?%1]/best").arg(height);
+}
+
 void VideoLinks::next()
 {
     if (!m_current.isEmpty() || m_waiting.isEmpty()) {
@@ -72,17 +76,19 @@ void VideoLinks::next()
     }
     m_current = m_waiting.takeLast();
     m_waiting.clear(); // whoever skips through the songs is only interested in the last one
+    m_height = m_settings.videoHeight();
     if (YtDlp::program().isEmpty()) {
         Stream stream;
         stream.error = YtDlp::missing();
+        stream.final = true;
         answer(stream);
         return;
     }
-    const int height = m_settings.videoHeight();
     YtDlp::start(m_process,
-                 {QStringLiteral("--no-playlist"), QStringLiteral("-f"),
-                  QStringLiteral("bestvideo[height<=?%1][protocol^=http]/bestvideo[height<=?%1]/best[height<=?%1]/best").arg(height),
-                  QStringLiteral("--print"), QStringLiteral("%(.{url,http_headers,available_at})j"), QStringLiteral("--"), youtubeLink(m_current)});
+                 {QStringLiteral("--no-playlist"), QStringLiteral("-f"), format(m_height), QStringLiteral("--print"),
+                  QStringLiteral("%(.{url,http_headers,available_at,id,title,extractor,extractor_key,webpage_url,ext,format_id,protocol,vcodec,acodec,"
+                                 "width,height,filesize,filesize_approx,downloader_options})j"),
+                  QStringLiteral("--"), youtubeLink(m_current)});
 }
 
 void VideoLinks::finish(bool ok)
@@ -93,8 +99,10 @@ void VideoLinks::finish(bool ok)
         return;
     }
     Stream stream;
-    const QJsonObject answered = QJsonDocument::fromJson(m_process.readAllStandardOutput().trimmed()).object();
+    const QByteArray info = m_process.readAllStandardOutput().trimmed();
+    const QJsonObject answered = QJsonDocument::fromJson(info).object();
     if (ok) {
+        stream.info = info;
         stream.url = answered.value(u"url").toString();
         stream.availableAt = answered.value(u"available_at").toInteger() * 1000;
         const QJsonObject headers = answered.value(u"http_headers").toObject();
@@ -107,7 +115,9 @@ void VideoLinks::finish(bool ok)
         }
     }
     if (stream.url.isEmpty()) {
-        stream.error = YtDlp::explain(m_process.readAllStandardError());
+        const QByteArray errors = m_process.readAllStandardError();
+        stream.error = YtDlp::explain(errors);
+        stream.final = YtDlp::isFinal(errors);
     }
     answer(stream);
 }
@@ -117,6 +127,7 @@ void VideoLinks::answer(const Stream &stream)
     const QString videoId = std::exchange(m_current, QString());
     Stream dated = stream;
     dated.found = QDateTime::currentMSecsSinceEpoch();
+    dated.height = m_height;
     m_streams.insert(videoId, dated);
     // Not from here: whoever asked may still be in the middle of asking.
     QMetaObject::invokeMethod(this, [this, videoId] {

@@ -23,7 +23,10 @@ public:
         QString url;
         QString userAgent;
         QStringList headers;
+        QByteArray info; // what yt-dlp has to know to save it without asking again
         QString error; // set when there is no url
+        bool final = false; // the error will be the same the next time
+        int height = 0; // the highest that was wanted
         qint64 availableAt = 0; // refused before that; in milliseconds since 1970
         qint64 found = 0;
     };
@@ -37,6 +40,9 @@ public:
     void request(const QString &videoId, bool urgent);
     void forget(const QString &videoId) { m_streams.remove(videoId); }
 
+    // What to choose from the pictures that YouTube offers.
+    static QString format(int height);
+
 signals:
     void answered(const QString &videoId);
 
@@ -49,6 +55,7 @@ private:
     QHash<QString, Stream> m_streams;
     QStringList m_waiting; // the last one is next
     QString m_current;
+    int m_height = 0; // for the current one
     bool m_dropped = false;
     QProcess m_process;
 };

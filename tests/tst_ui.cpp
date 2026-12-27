@@ -311,6 +311,7 @@ private:
     // Makes a film that every link leads to, without the internet, and gives two songs that have one.
     QList<qint64> offerFilm(const QTemporaryDir &offer, const QString &size, int rate)
     {
+        m_services->videoStore.clear();
         const QString source = QString("testsrc=size=%1:rate=%2:duration=60").arg(size).arg(rate);
         if (QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", "-preset", "ultrafast", offer.filePath("film.mp4")}) != 0) {
             return {};
@@ -323,6 +324,7 @@ private:
                 QFile file(offer.filePath(track.youtubeId + ".json"));
                 if (file.open(QIODevice::WriteOnly) && file.write("{}") > 0) {
                     songs.append(track.id);
+                    m_services->videoLinks.forget(track.youtubeId); // it led to the film of another test
                 }
             }
         }
@@ -1420,6 +1422,7 @@ private slots:
         QTRY_VERIFY(film->isVisible() && !paused());
         QCOMPARE(films(), QList{film});
         m_window->resize(1180, 740);
+        m_window->setProperty("playerOpen", false);
         QTRY_VERIFY(!paused());
         QTest::qWait(500);
         QVERIFY(openMenu(film));
@@ -1657,6 +1660,89 @@ private slots:
             QTRY_VERIFY(!find("Back (Esc)"));
             QTRY_VERIFY(m_window->visibility() != QWindow::FullScreen);
         }
+        QTest::qWait(400);
+    }
+
+    // What has been watched for a while plays from the disk the next time, and so does the next song.
+    void savedVideo()
+    {
+        QTemporaryDir offer;
+        const QList<qint64> songs = offerFilm(offer, "640x360", 30);
+        QCOMPARE(songs.size(), 2);
+        VideoStore &store = m_services->videoStore;
+        const auto videoOf = [this](qint64 song) { return m_services->library.track(song)->youtubeId; };
+        const auto calls = [&offer] {
+            QFile file(offer.filePath("calls.txt"));
+            return file.open(QIODevice::ReadOnly) ? static_cast<int>(file.readAll().count("--print")) : 0;
+        };
+        m_services->player.playTracks(songs, 0);
+        QTest::keyClick(m_window, Qt::Key_V);
+        QTRY_COMPARE(films().size(), 1);
+        QQuickItem *film = films().constFirst();
+        const auto playing = [film] {
+            QVariant value;
+            QMetaObject::invokeMethod(film, "getProperty", Q_RETURN_ARG(QVariant, value), Q_ARG(QString, "path"));
+            return value.toString();
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(film->property("ready").toBool(), qPrintable(film->property("error").toString()), 15000);
+        QCOMPARE(playing(), offer.filePath("film.mp4"));
+        QTest::qWait(5000);
+        QCOMPARE(store.count(), 0); // too early
+        QTRY_COMPARE_WITH_TIMEOUT(store.count(), 2, 25000);
+        QCOMPARE(playing(), offer.filePath("film.mp4")); // undisturbed
+
+        QElapsedTimer timer;
+        timer.start();
+        m_services->player.next();
+        QTRY_COMPARE(playing(), store.find(videoOf(songs[1])));
+        QTRY_VERIFY(film->property("ready").toBool());
+        qInfo("from the disk after %lld ms", timer.elapsed());
+        QTRY_VERIFY_WITH_TIMEOUT(std::abs(film->property("drift").toDouble()) < 0.1, 10000);
+        m_services->player.seek(40.0);
+        QTRY_VERIFY_WITH_TIMEOUT(std::abs(film->property("drift").toDouble()) < 0.1, 10000);
+        QCOMPARE(calls(), 2);
+
+        // A damaged file goes away and the video comes from the network again.
+        QFile damaged(store.find(videoOf(songs[0])));
+        QVERIFY(damaged.open(QIODevice::WriteOnly) && damaged.write("nothing to see") > 0);
+        damaged.close();
+        m_services->player.playTracks(songs, 0);
+        QTRY_COMPARE_WITH_TIMEOUT(playing(), offer.filePath("film.mp4"), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(film->property("ready").toBool(), 15000);
+        QCOMPARE(store.count(), 1);
+
+        QVERIFY(click("Settings"));
+        QTRY_VERIFY(find("Space for saved videos"));
+        QQuickItem *page = scrolled(find("Space for saved videos"));
+        page->setProperty("contentY", find("Highest video quality")->mapToItem(page, {0, 0}).y() + page->property("contentY").toDouble() - 80);
+        QTest::qWait(400);
+        QTRY_VERIFY(find("1 video  ·  " + App::size(store.size())));
+        picture("63-saved-videos");
+        QVERIFY(click("Delete all"));
+        QTRY_VERIFY(find("Delete the saved videos?"));
+        QTest::qWait(300);
+        picture("64-delete-videos");
+        QVERIFY(click("Delete"));
+        QTRY_COMPARE(store.count(), 0);
+        QTRY_VERIFY(!find("Saved videos"));
+        QVERIFY(film->property("ready").toBool());
+
+        // An error that may pass: Puls tries again by itself.
+        const QString file = offer.filePath(videoOf(songs[1]) + ".json");
+        QFile answer(file);
+        QVERIFY(answer.open(QIODevice::WriteOnly) && answer.write("{\"error\": \"HTTP Error 429: Too Many Requests\"}") > 0);
+        answer.close();
+        m_services->videoLinks.forget(videoOf(songs[1]));
+        m_services->player.next();
+        QTRY_COMPARE_WITH_TIMEOUT(film->property("error").toString(), QString("The video did not load. Puls will try again in a moment."), 10000);
+        QVERIFY(answer.open(QIODevice::WriteOnly) && answer.write("{}") > 0);
+        answer.close();
+        QTRY_VERIFY_WITH_TIMEOUT(film->property("ready").toBool(), 20000);
+        QCOMPARE(film->property("error").toString(), QString());
+        QTest::keyClick(m_window, Qt::Key_V);
+        QTRY_VERIFY(films().isEmpty());
+        QVERIFY(click("Songs"));
+        qunsetenv("PULS_YTDLP");
         QTest::qWait(400);
     }
 
@@ -2299,7 +2385,7 @@ private slots:
         // A wide control must not squeeze its name into a column of letters.
         QVERIFY(click("Settings"));
         QTest::qWait(500);
-        for (const char *name : {"Highest video quality", "Language"}) {
+        for (const char *name : {"Highest video quality", "Space for saved videos", "Language"}) {
             QQuickItem *label = find(name, {"text"}, m_window->contentItem());
             QVERIFY(label);
             QCOMPARE(label->property("lineCount").toInt(), 1);

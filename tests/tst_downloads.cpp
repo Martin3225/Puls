@@ -576,6 +576,7 @@ private slots:
         QVERIFY(YtDlp::isFinal("ERROR: [youtube] x: Private video. Sign in if you've been granted access"));
         QVERIFY(YtDlp::isFinal("ERROR: [youtube] x: Video unavailable. The uploader has not made this video available in your country"));
         QVERIFY(!YtDlp::isFinal("ERROR: [youtube] x: Video unavailable. This content isn't available, try again later."));
+        QVERIFY(YtDlp::isFinal("ERROR: [youtube] x: Video unavailable. It was removed following a copyright removal request by a third party"));
         QVERIFY(!YtDlp::isFinal("ERROR: [youtube] x: Video unavailable"));
         QVERIFY(!YtDlp::isFinal("ERROR: HTTP Error 503: Service Unavailable"));
         QVERIFY(!YtDlp::isFinal("ERROR: something never seen"));

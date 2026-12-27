@@ -67,6 +67,7 @@ class Settings : public QObject
     PULS_SETTING(bool, systemFrame, setSystemFrame, false)
     PULS_SETTING(bool, keepRunning, setKeepRunning, false)
     PULS_SETTING(int, videoHeight, setVideoHeight, 1080)
+    PULS_SETTING(int, videoSpace, setVideoSpace, 10) // gigabytes for the saved ones, 0 to save none, -1 for no limit
     PULS_SETTING(bool, splitPlaylists, setSplitPlaylists, true) // a folder for every downloaded playlist
     PULS_SETTING(bool, syncAtStart, setSyncAtStart, false) // new songs of the followed playlists
     PULS_SETTING(QString, phone, setPhone, QString()) // as KDE Connect calls it

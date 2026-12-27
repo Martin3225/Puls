@@ -41,8 +41,11 @@ signals:
 
 private:
     void load();
+    void open(const QString &source);
+    void giveUp(const QString &error, bool final); // or try it again later
     void arrive(); // the picture moves, after the start or after a jump
     void prepareNext();
+    void keep(); // on the disk, this video and the one of the next song
     void setReady(bool ready);
     void setError(const QString &error);
     void askForTime();
@@ -54,16 +57,19 @@ private:
     bool m_initialised = false;
     bool m_loaded = false;
     bool m_ready = false;
+    bool m_saved = false; // plays from the disk
     bool m_retried = false;
+    int m_attempts = 0; // after an error that may pass
     double m_aspect = 16.0 / 9.0;
     double m_length = 0.0; // of the video; may end before the song does
     double m_drift = 0.0;
     double m_speed = 1.0;
-    double m_jumpTakes = 0.8; // seconds; learnt from the last one
     int m_jumps = 0; // since the picture was last in step
     QElapsedTimer m_jump; // valid until the picture moves again
     QTimer m_timer;
     QTimer m_early; // until the address becomes valid
+    QTimer m_again; // until the next attempt
+    QTimer m_stay; // until it is clear that the video is really being watched
     QTimer m_ahead; // until the sound catches up with the picture
 };
 

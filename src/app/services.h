@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "soundsettings.h"
 #include "videolinks.h"
+#include "videostore.h"
 #include "visualizer.h"
 
 #include <QTimer>
@@ -41,6 +42,7 @@ struct Services
     App app;
     Visualizer visualizer;
     VideoLinks videoLinks;
+    VideoStore videoStore;
     Downloads downloads;
     Playlists playlists;
     MixList mixes;
