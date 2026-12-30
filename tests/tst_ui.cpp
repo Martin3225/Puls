@@ -1004,6 +1004,46 @@ private slots:
         QTest::qWait(300);
     }
 
+    // Enter in the box for searching takes the first of what was found, nothing has to be chosen.
+    void enterAfterSearching()
+    {
+        play();
+        QVERIFY(click("Songs"));
+        QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+        QTest::keyClick(m_window, 'a');
+        QTest::qWait(300);
+        const SongList *songs = nullptr;
+        for (const QQuickItem *item : having("marked", m_window->contentItem())) {
+            if (item->isVisible() && item->property("songs").isValid()) {
+                songs = item->property("songs").value<SongList *>();
+            }
+        }
+        QVERIFY(songs);
+        QVERIFY(songs->tracks().size() > 1);
+        const std::pair<Qt::Key, Qt::KeyboardModifier> enters[]{{Qt::Key_Return, Qt::NoModifier}, {Qt::Key_Enter, Qt::KeypadModifier}};
+        for (const auto &[key, modifier] : enters) {
+            m_services->player.playTracks({songs->tracks().back()}, 0);
+            QTRY_COMPARE(m_services->player.trackId(), songs->tracks().back());
+            QTest::keyClick(m_window, key, modifier);
+            QTRY_COMPARE(m_services->player.trackId(), songs->tracks().front());
+        }
+        QTest::keyClick(m_window, Qt::Key_Escape);
+        // Folders and artists open the first one the same way.
+        for (const QString name : {"Folders", "Artists"}) {
+            QVERIFY(click(name));
+            QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+            QTest::keyClick(m_window, 'a');
+            QTest::qWait(300);
+            QTest::keyClick(m_window, Qt::Key_Return);
+            QTRY_VERIFY(find("Back"));
+            QVERIFY(click("Back"));
+            QTest::keyClick(m_window, Qt::Key_F, Qt::ControlModifier);
+            QTest::keyClick(m_window, Qt::Key_Escape);
+            QTest::qWait(300);
+        }
+        QVERIFY(click("Songs"));
+    }
+
     void tabsByKeyboard()
     {
         play();

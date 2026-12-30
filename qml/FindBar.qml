@@ -53,6 +53,11 @@ Item {
             event.accepted = plain && (root.list?.press(event.key, true) ?? false);
         }
         Keys.onEscapePressed: root.close()
+        // Without this the window's shortcut takes Enter, which knows only what the arrows chose.
+        Keys.onShortcutOverride: event => {
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & ~Qt.KeypadModifier))
+                event.accepted = true;
+        }
         onAccepted: root.accepted()
     }
 }
